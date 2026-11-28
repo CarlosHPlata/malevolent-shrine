@@ -5,8 +5,8 @@ metadata:
   name: dsaster-search
   owner: error200
 spec:
-  image: reg:falcon/error200-dsaster-searchservice:1.2.0
-  imagePullPolicy: IfNotPresent
+  image: reg:falcon/error200-dsaster-searchservice
+  imagePullPolicy: Pinned 
   port: 5201
   replicas: 1
   routing:
