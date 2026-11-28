@@ -1,0 +1,19 @@
+http:
+    routers:
+        error200-dsaster-search:
+            rule: Host(`dsaster-search.dsaster.internal`) && PathPrefix(`/events`)
+            service: error200-dsaster-search
+            entryPoints:
+                - web
+        error200-dsaster-search-alias-0:
+            rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/events`)
+            service: error200-dsaster-search
+            entryPoints:
+                - web
+                - websecure
+            tls: {}
+    services:
+        error200-dsaster-search:
+            loadBalancer:
+                servers:
+                    - url: http://error200.dsaster-search:5201
