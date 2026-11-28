@@ -11,14 +11,12 @@ This guide shows how to add your own team, resources and applications.
 ```
 .
 ├── teams/                     # One Team manifest per team
-│   └── observability.yml
+│   └── infra.yml
 ├── appDefinitions/            # One folder per team
-│   └── observability/         #   that team's Resources and Applications
-│       ├── orders.yml
-│       ├── loki.yml
-│       └── ...
+│   └── infra/                 #   that team's Resources and Applications
+│       └── kafka.yml
 └── traefik/                   # The gateway: the URLs exposed through Traefik
-    ├── traefik.yml            #   static config (entrypoints, tracing, logs)
+    ├── traefik.yml            #   static config (entrypoints, access log, logs)
     └── dynamic/
         ├── tls.yml            #   tailnet certificate
         └── <team>-<app>.yml   #   one route file per exposed application
@@ -126,7 +124,7 @@ Each `env` entry sets exactly one of `value`, `valueFrom`, `template` or (Resour
 | A secret | `valueFrom: vault:<project>/<environment>/<secret-name>` (see the [secrets vault guide](https://carloshplata.github.io/shrine/guides/secrets-vault/)) |
 | Start order without reading any value | `spec.dependencies: [{kind, name, owner}]` |
 
-A `valueFrom` also makes Shrine deploy the target first. Two manifests that read from each other form a cycle, which Shrine rejects. [`appDefinitions/observability/customers.yml`](appDefinitions/observability/customers.yml) shows how to avoid one by building the address from `{{.team}}`.
+A `valueFrom` also makes Shrine deploy the target first. Two manifests that read from each other form a cycle, which Shrine rejects. To avoid one, build the address from the container's host name instead of a `valueFrom`: a container's host is `<team>.<name>`, so `template: "http://{{.team}}.orders:3000"` reaches the `orders` app of the same team.
 
 Never commit plaintext secrets. Use `vault:` references or `generated: true`.
 
@@ -159,7 +157,7 @@ The hosts in use today:
 | `apps.tail9a6ddb.ts.net` with `tls: true` | The tailnet, over HTTPS, using the certificate in [`traefik/dynamic/tls.yml`](traefik/dynamic/tls.yml) |
 | `platform.traefik` | Other containers on the platform network |
 
-If you only need another app to reach your container directly, without a public route, set `exposeToPlatform: true` and leave out `routing` ([`alloy.yml`](appDefinitions/observability/alloy.yml) is an example).
+If you only need another app to reach your container directly, without a public route, set `exposeToPlatform: true` and leave out `routing`.
 
 ### Route files and generated output
 
