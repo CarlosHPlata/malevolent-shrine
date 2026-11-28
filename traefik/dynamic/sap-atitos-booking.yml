@@ -1,0 +1,26 @@
+http:
+    middlewares:
+        sap-atitos-booking-strip-0:
+            stripPrefix:
+                prefixes:
+                    - /booking
+    routers:
+        sap-atitos-booking:
+            rule: Host(`booking.sap-atitos.internal`)
+            service: sap-atitos-booking
+            entryPoints:
+                - web
+        sap-atitos-booking-alias-0:
+            rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/booking`)
+            service: sap-atitos-booking
+            entryPoints:
+                - web
+                - websecure
+            middlewares:
+                - sap-atitos-booking-strip-0
+            tls: {}
+    services:
+        sap-atitos-booking:
+            loadBalancer:
+                servers:
+                    - url: http://sap-atitos.booking:8080
