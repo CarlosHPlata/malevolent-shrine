@@ -40,9 +40,9 @@ jobs:
       # credentials) and a throwaway state, so every run starts empty.
       - name: Prepare isolated shrine config and state
         run: |
-          mkdir -p "$RUNNER_TEMP/shrine/state"
+          mkdir -p "$RUNNER_TEMP/shrine-state"
           echo "SHRINE_CONFIG_DIR=$GITHUB_WORKSPACE/.github/shrine" >> "$GITHUB_ENV"
-          echo "SHRINE_STATE_DIR=$RUNNER_TEMP/shrine/state" >> "$GITHUB_ENV"
+          echo "SHRINE_STATE_DIR=$RUNNER_TEMP/shrine-state" >> "$GITHUB_ENV"
 
       # Teams must be in state before deploy can check owners and quotas.
       - name: Apply teams
