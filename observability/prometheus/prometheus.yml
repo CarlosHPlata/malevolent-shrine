@@ -1,0 +1,5 @@
+# Prometheus does no scraping of its own: Alloy scrapes every target and
+# remote-writes here, and Tempo's metrics-generator does the same. Add scrape
+# targets to observability/alloy/config.alloy, not here.
+global:
+  evaluation_interval: 30s

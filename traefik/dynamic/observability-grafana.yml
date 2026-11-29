@@ -1,23 +1,23 @@
+# Grafana, from the observability stack in observability/. Not a Shrine app
+# (it runs with docker compose), so this route is hand-written, like
+# deploys.yml. Grafana serves from /grafana itself, so the prefix is kept.
 http:
     middlewares:
-        observability-grafana-strip-0:
-            stripPrefix:
-                prefixes:
-                    - /grafana
+        # Login is disabled (anonymous access), and Grafana's /login page then
+        # shows only "Welcome to Grafana" with no way forward. Send stale tabs
+        # and bookmarks to the home page instead.
+        observability-grafana-no-login:
+            redirectRegex:
+                regex: ^https://([^/]+)/grafana/login.*
+                replacement: https://${1}/grafana/
     routers:
         observability-grafana:
-            rule: Host(`grafana.observability.internal`)
-            service: observability-grafana
-            entryPoints:
-                - web
-        observability-grafana-alias-0:
             rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/grafana`)
-            service: observability-grafana
             entryPoints:
-                - web
                 - websecure
+            service: observability-grafana
             middlewares:
-                - observability-grafana-strip-0
+                - observability-grafana-no-login
             tls: {}
     services:
         observability-grafana:

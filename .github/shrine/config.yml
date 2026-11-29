@@ -1,0 +1,9 @@
+# shrine config used only by CI (.github/workflows/validate-manifests.yml).
+#
+# The dry run checks that every `reg:<alias>/...` image names a registry alias
+# defined here, but it never pulls an image. So list each alias with a
+# placeholder host and NO credentials. Add an entry here when a manifest starts
+# using a new alias.
+registries:
+  - alias: falcon
+    host: registry.ci.invalid

@@ -1,0 +1,15 @@
+apiVersion: shrine/v1
+kind: Team
+metadata:
+  name: infra
+spec:
+  displayName: "Infra (shared platform services)"
+  contact: "carlos.ksa21@gmail.com"
+  quotas:
+    # Resources only for now. Omitting maxApps (or setting 0) would mean
+    # unlimited, so it is set to 1: raise it if an infra app is added.
+    maxApps: 1
+    # kafka
+    maxResources: 1
+    allowedResourceTypes:
+      - kafka
