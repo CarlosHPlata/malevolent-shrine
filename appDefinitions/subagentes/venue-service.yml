@@ -7,10 +7,12 @@ metadata:
   owner: subagentes
 spec:
   # Published by the service's release workflow to the tailnet registry
-  # (gateway.tail9a6ddb.ts.net:5000/subagentes-venue-service). Move this tag
-  # forward with each release; 0.1.1 is the newest one pushed so far.
-  image: reg:falcon/subagentes-venue-service:0.1.1
-  imagePullPolicy: IfNotPresent
+  # (gateway.tail9a6ddb.ts.net:5000/subagentes-venue-service). Pinned: the
+  # manifest names only the repository and shrine owns the version — each new
+  # deploy runs the pinned digest, and "shrine bump application venue-service"
+  # moves the pin to the newest release the workflow pushed.
+  image: reg:falcon/subagentes-venue-service
+  imagePullPolicy: Pinned
   port: 3000
   replicas: 1
   # The image's CMD is the bare server. On the platform the schema is pushed

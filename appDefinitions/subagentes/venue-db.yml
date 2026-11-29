@@ -8,9 +8,10 @@ metadata:
 spec:
   type: mongo
   image: mongo
-  # Same major as the service's compose.yaml.
-  version: "7.0"
-  imagePullPolicy: IfNotPresent
+  # Pinned: no version in the manifest, shrine resolves the newest one on the
+  # first deploy and holds that digest; move it with
+  # "shrine bump resource venue-db" (optionally -v <version>).
+  imagePullPolicy: Pinned
   port: 27017
   # Prisma's MongoDB connector requires a replica set for relation writes, so
   # the single node runs as rs0 (not optional). Shrine has no init hook: the
