@@ -38,15 +38,15 @@ spec:
     # HMAC key for the JWTs. The services that validate the token
     # (event, venue, booking) need the same value, so it lives in the vault.
     - name: JWT_SECRET
-      valueFrom: vault:ticketdsaster/prod/JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
     - name: JWT_EXPIRES_IN_SECONDS
       value: "28800"
     # HTTP Basic credentials for POST /invitations. The service refuses to
     # start if either is missing.
     - name: STAFF_USERNAME
-      valueFrom: vault:ticketdsaster/prod/STAFF_USERNAME
+      valueFrom: vault:ticketdsaster-ry-tc/prod/STAFF_USERNAME
     - name: STAFF_PASSWORD
-      valueFrom: vault:ticketdsaster/prod/STAFF_PASSWORD
+      valueFrom: vault:ticketdsaster-ry-tc/prod/STAFF_PASSWORD
     # Every request arrives through Traefik: one proxy hop, so the login rate
     # limit keys on the client IP rather than on the gateway's.
     - name: TRUST_PROXY

@@ -48,7 +48,7 @@ spec:
       value: fake
     # HS256 key shared with auth-service, which signs the tokens Booking forwards.
     - name: JWT_SECRET
-      valueFrom: vault:ticketdsaster/prod/JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
     # Not set yet:
     # - STRIPE_WEBHOOK_SECRET: until it exists every webhook is rejected, which is
     #   fine with the fake provider (and the routes above are not public anyway).
