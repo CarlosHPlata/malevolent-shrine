@@ -5,16 +5,39 @@ entryPoints:
         address: :80
     websecure:
         address: :443
+    # Prometheus metrics, scraped by observability.alloy over shrine.platform.
+    # Not published to the host.
+    metrics:
+        address: :8082
 api:
     dashboard: true
 providers:
     file:
         directory: /etc/traefik/dynamic
         watch: true
+# Every request starts a trace (or continues the caller's traceparent), and
+# the W3C traceparent header is forwarded to the backend. Spans go to Alloy;
+# see observability/. If Alloy is down, export fails and routing is unaffected.
+tracing:
+    serviceName: traefik
+    sampleRate: 1.0
+    otlp:
+        grpc:
+            endpoint: observability.alloy:4317
+            insecure: true
+metrics:
+    prometheus:
+        entryPoint: metrics
+        addEntryPointsLabels: true
+        addRoutersLabels: true
+        addServicesLabels: true
 accessLog:
     format: json
     fields:
         headers:
             defaultMode: keep
+            names:
+                # Basic-auth credentials for the dashboard.
+                Authorization: redact
 log:
     level: INFO

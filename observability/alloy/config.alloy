@@ -1,0 +1,182 @@
+// Alloy: the single collector for the platform.
+//
+//   OTLP (Traefik, apps) ──► traces  ──► Tempo
+//                        ──► metrics ──► Prometheus (remote write)
+//                        ──► logs    ──► Loki
+//   Scrapes (Traefik, stack, host, containers) ──► Prometheus
+//   Docker container logs ──► Loki
+//
+// Apps send OTLP to observability.alloy:4317 (gRPC) or :4318 (HTTP) on the
+// shrine.platform network.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// ---------------------------------------------------------------- OTLP in
+
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces  = [otelcol.processor.batch.default.input]
+    metrics = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces  = [otelcol.exporter.otlp.tempo.input]
+    metrics = [otelcol.exporter.prometheus.default.input]
+    logs    = [otelcol.exporter.loki.default.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "observability.tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
+
+otelcol.exporter.prometheus "default" {
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+otelcol.exporter.loki "default" {
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------------------------------------------------------------- Outputs
+
+prometheus.remote_write "default" {
+  endpoint {
+    url = "http://observability.prometheus:9090/api/v1/write"
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://observability.loki:3100/loki/api/v1/push"
+  }
+}
+
+// ---------------------------------------------------------------- Metrics
+
+// Traefik (metrics entrypoint, not published to the host) and the stack itself.
+prometheus.scrape "platform" {
+  targets = [
+    {"__address__" = "platform.traefik:8082", "job" = "traefik"},
+    {"__address__" = "observability.tempo:3200", "job" = "tempo"},
+    {"__address__" = "observability.loki:3100", "job" = "loki"},
+    {"__address__" = "observability.prometheus:9090", "job" = "prometheus"},
+    {"__address__" = "observability.grafana:3000", "job" = "grafana"},
+  ]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.default.receiver]
+}
+
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "alloy" {
+  targets    = prometheus.exporter.self.alloy.targets
+  job_name   = "alloy"
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+// Host (the LXC) CPU, memory, disk and network.
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/host/root"
+}
+
+prometheus.scrape "host" {
+  targets    = prometheus.exporter.unix.host.targets
+  job_name   = "node"
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+// No per-container metrics (cAdvisor) yet: its Docker support can't read the
+// containerd image store this host uses (storage driver "overlayfs"), so it
+// can't map cgroups to containers.
+
+// ---------------------------------------------------------------- Logs
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Labels on every log stream: container (e.g. sap-atitos.booking), plus the
+// Shrine team and kind when the container was created by Shrine.
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_shrine_team"]
+    target_label  = "team"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_shrine_kind"]
+    target_label  = "kind"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.containers.receiver]
+}
+
+loki.process "containers" {
+  // Traefik's JSON access log: keep the trace id as structured metadata so a
+  // log line links to its trace, and the status code as a low-cardinality label.
+  stage.match {
+    selector = "{container=\"platform.traefik\"}"
+
+    stage.json {
+      expressions = {
+        trace_id = "TraceId",
+        status   = "DownstreamStatus",
+      }
+    }
+
+    stage.structured_metadata {
+      values = {
+        trace_id = "",
+      }
+    }
+
+    stage.labels {
+      values = {
+        status = "",
+      }
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}

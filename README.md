@@ -178,6 +178,36 @@ shrine deploy --path .
 
 To deploy a single team, run `shrine deploy team <team>`. To remove a team's containers, run `shrine teardown <team>`. Teardown leaves the team's route files in `traefik/dynamic/`, so delete those yourself.
 
+## Observability
+
+[`observability/`](observability/) runs Alloy, Tempo, Loki, Prometheus and Grafana with docker compose, outside Shrine, because they need config files bind-mounted and Shrine volumes are named volumes only. Grafana is at `https://apps.tail9a6ddb.ts.net/grafana` (route: [`traefik/dynamic/observability-grafana.yml`](traefik/dynamic/observability-grafana.yml), hand-written).
+
+```bash
+cd observability
+cp .env.example .env      # GRAFANA_ADMIN_PASSWORD, from Infisical ops/prod/GRAFANA_ADMIN_PASSWORD
+docker compose up -d
+```
+
+What is collected:
+
+| Signal | Source | Stored in |
+|--------|--------|-----------|
+| Traces | Traefik starts a trace for every request and forwards the W3C `traceparent` header to your app | Tempo (72 h) |
+| Logs | stdout/stderr of every container, labelled `container` and `team`. Traefik access-log lines keep `trace_id` and link to the trace | Loki (7 d) |
+| Metrics | Traefik (per router and service), the host, and the stack itself | Prometheus (15 d / 2 GB) |
+
+To add your app's own spans to the trace Traefik started, use an OpenTelemetry SDK and point it at the collector on the platform network:
+
+```yaml
+env:
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: http://observability.alloy:4318
+  - name: OTEL_SERVICE_NAME
+    value: my-api
+networking:
+  exposeToPlatform: true   # needed to reach observability.alloy
+```
+
 ## Checklist for a new team
 
 - [ ] `teams/<team>.yml` with quotas that cover everything you add

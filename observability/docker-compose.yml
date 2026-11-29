@@ -1,0 +1,146 @@
+# Observability stack: Alloy (collector), Tempo (traces), Loki (logs),
+# Prometheus (metrics) and Grafana (UI).
+#
+# Not a Shrine deployment: these services need config files bind-mounted
+# from this folder, which Shrine manifests can't do. Run it by hand, the
+# same way Traefik is managed:
+#
+#   cd observability
+#   cp .env.example .env      # then set GRAFANA_ADMIN_PASSWORD
+#   docker compose up -d
+#
+# Container names follow Shrine's <team>.<name> pattern. Alloy and Grafana
+# join shrine.platform: apps and Traefik send OTLP to observability.alloy,
+# and Traefik routes /grafana to observability.grafana. Tempo, Loki and
+# Prometheus sit only on the private "observability" network.
+
+name: observability
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  alloy:
+    <<: *defaults
+    image: grafana/alloy:v1.11.0
+    container_name: observability.alloy
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --stability.level=generally-available
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      # Container discovery and log tailing.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Host metrics (prometheus.exporter.unix).
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+    networks: [platform, observability]
+    mem_limit: 384m
+    depends_on: [tempo, loki, prometheus]
+
+  tempo-init:
+    # The named volume starts out owned by root; Tempo runs as 10001.
+    image: &tempo-image grafana/tempo:2.8.2
+    container_name: observability.tempo-init
+    user: root
+    entrypoint: ["chown", "-R", "10001:10001", "/var/tempo"]
+    volumes:
+      - tempo-data:/var/tempo
+    restart: "no"
+    network_mode: none
+
+  tempo:
+    <<: *defaults
+    image: *tempo-image
+    container_name: observability.tempo
+    command: ["-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+    networks: [observability]
+    mem_limit: 512m
+    depends_on:
+      tempo-init:
+        condition: service_completed_successfully
+
+  loki:
+    <<: *defaults
+    image: grafana/loki:3.5.5
+    container_name: observability.loki
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    networks: [observability]
+    mem_limit: 384m
+
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.6.0
+    container_name: observability.prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+      # Alloy and Tempo's metrics-generator push here.
+      - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [observability]
+    mem_limit: 512m
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:12.2.0
+    container_name: observability.grafana
+    environment:
+      GF_SERVER_ROOT_URL: https://apps.tail9a6ddb.ts.net/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_USER: admin
+      # Only applied when Grafana creates its database (first start). To
+      # change it later: docker exec observability.grafana grafana cli admin reset-admin-password <new>
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in observability/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # No login: Grafana is only routed on the tailnet host, so anyone who
+      # reaches it is already on the tailnet. Visitors get the org Admin role
+      # (dashboards, alerts, Explore). The admin user above still exists for
+      # the API and for server-admin tasks.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_NAME: Main Org.
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    networks: [platform, observability]
+    mem_limit: 256m
+    depends_on: [tempo, loki, prometheus]
+
+networks:
+  platform:
+    name: shrine.platform
+    external: true
+  observability:
+    name: observability.internal
+
+volumes:
+  alloy-data:
+  tempo-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:
