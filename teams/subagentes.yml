@@ -6,8 +6,8 @@ spec:
   displayName: "SubAgentes (Ticket D-Saster venue catalogue)"
   contact: "hectoralejandro.bc@gmail.com"
   quotas:
-    # venue-service
-    maxApps: 1
+    # venue-service, venue-db-init
+    maxApps: 2
     # venue-db
     maxResources: 1
     allowedResourceTypes:

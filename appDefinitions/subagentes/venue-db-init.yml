@@ -1,0 +1,35 @@
+# Bootstrap for venue-db: initiates the single-node rs0 replica set that
+# Prisma's MongoDB connector requires. Shrine has no init hook, so it is done
+# by this one-shot container using the public mongo image — no repo scripts,
+# which keeps the automatic deploy self-sufficient.
+apiVersion: shrine/v1
+kind: Application
+metadata:
+  name: venue-db-init
+  owner: subagentes
+spec:
+  image: mongo
+  imagePullPolicy: Pinned
+  # Bootstrap client, never a listener: not routed and not exposed anywhere.
+  port: 27017
+  replicas: 1
+  # Retries until the node answers, then initiates rs0 naming itself as the
+  # only member (its own team-network DNS name, which is how venue-service
+  # reaches it). AlreadyInitialized exits 0, so redeploying is harmless; the
+  # trailing sleep keeps the finished container from restart-looping.
+  command:
+    - sh
+    - -c
+    - >-
+      until mongosh --host "$MONGO_HOST" --port "$MONGO_PORT" --quiet --eval
+      "try { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host:
+      '$MONGO_HOST:$MONGO_PORT' }] }) } catch (e) { if (e.codeName !==
+      'AlreadyInitialized') { printjson(e); quit(1) } }"; do echo 'waiting to
+      initiate venue-db rs0'; sleep 3; done; sleep infinity
+  env:
+    - name: MONGO_HOST
+      valueFrom: resource.venue-db.host
+    - name: MONGO_PORT
+      valueFrom: resource.venue-db.port
+  networking:
+    exposeToPlatform: false

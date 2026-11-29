@@ -14,9 +14,8 @@ spec:
   imagePullPolicy: Pinned
   port: 27017
   # Prisma's MongoDB connector requires a replica set for relation writes, so
-  # the single node runs as rs0 (not optional). Shrine has no init hook: the
-  # set itself is initiated once after the first deploy with
-  # venues/scripts/shrine-init.sh (docker exec ... mongosh rs.initiate).
+  # the single node runs as rs0 (not optional). The set is initiated by the
+  # venue-db-init application (idempotent, no out-of-band repo scripts).
   command: ["--replSet", "rs0", "--bind_ip_all"]
   outputs:
     - name: host

@@ -15,16 +15,11 @@ spec:
   imagePullPolicy: Pinned
   port: 3000
   replicas: 1
-  # The image's CMD is the bare server. On the platform the schema is pushed
-  # at startup instead (prisma is a runtime dependency for this; the prod
-  # image carries its engine binaries). replicas: 1 keeps the push safe.
-  command:
-    - sh
-    - -c
-    - >-
-      npx prisma db push --skip-generate &&
-      node dist/scripts/ensure-indexes.js &&
-      node dist/src/server.js
+  # No command override: the image starts its server and nothing else. Schema
+  # migrations are versioned files (prisma/migrations) applied by the service
+  # itself at boot through Prisma's migration library — like EF Core's
+  # Database.Migrate() in sap-atitos' booking — so the automatic deploy never
+  # runs repo scripts.
   routing:
     # The service owns /venues, /api/venues, /health and /ready, so no prefix
     # is stripped anywhere.
