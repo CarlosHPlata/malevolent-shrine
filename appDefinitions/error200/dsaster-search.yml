@@ -11,11 +11,11 @@ spec:
   replicas: 1
   routing:
     domain: dsaster-search.dsaster.internal
-    pathPrefix: /events
+    pathPrefix: /search
     aliases:
       - host: apps.tail9a6ddb.ts.net
-        pathPrefix: /events
-        stripPrefix: false
+        pathPrefix: /search
+        stripPrefix: true
         tls: true
   env:
     - name: PORT

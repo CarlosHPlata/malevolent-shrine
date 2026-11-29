@@ -1,4 +1,9 @@
 http:
+    middlewares:
+        error200-dsaster-search-strip-0:
+            stripPrefix:
+                prefixes:
+                    - /search
     routers:
         error200-dsaster-search:
             rule: Host(`dsaster-search.dsaster.internal`) && PathPrefix(`/search`)
@@ -11,6 +16,8 @@ http:
             entryPoints:
                 - web
                 - websecure
+            middlewares:
+                - error200-dsaster-search-strip-0
             tls: {}
     services:
         error200-dsaster-search:
