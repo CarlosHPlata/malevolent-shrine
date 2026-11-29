@@ -43,15 +43,22 @@ spec:
       value: postgres
     - name: DATABASE_URL
       valueFrom: resource.payment-db.url
-    # No Stripe yet: the fake provider needs no keys.
+    # Stripe in test mode: authorize, capture and refund go to api.stripe.com, so
+    # the container needs outbound internet access. Payment methods are Stripe
+    # ids such as pm_card_visa, not the fake provider's tok_* tokens.
     - name: PAYMENT_PROVIDER
-      value: fake
+      value: stripe
+    # Test key only (sk_test_...), never a live key.
+    - name: STRIPE_SECRET_KEY
+      valueFrom: vault:ticketdsaster-ry-tc/prod/STRIPE_SECRET_KEY
     # HS256 key shared with auth-service, which signs the tokens Booking forwards.
     - name: JWT_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
     # Not set yet:
-    # - STRIPE_WEBHOOK_SECRET: until it exists every webhook is rejected, which is
-    #   fine with the fake provider (and the routes above are not public anyway).
+    # - STRIPE_WEBHOOK_SECRET: until it exists every webhook is rejected. Stripe
+    #   can't reach the routes above anyway (none is public), so payments and
+    #   refunds that Stripe leaves pending stay PENDING until a public webhook
+    #   route and its signing secret are set up.
     # - BOOKING_NOTIFY_URL / BOOKING_SERVICE_TOKEN: notifications are skipped until
     #   the Booking Service is deployed.
     # - TRUST_PROXY: the service has no 'trust proxy' setting yet, so the /payments
