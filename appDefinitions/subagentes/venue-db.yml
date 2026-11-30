@@ -1,0 +1,31 @@
+# Venue Store: MongoDB behind venue-service. Private to the subagentes team:
+# only venue-service connects to it.
+apiVersion: shrine/v1
+kind: Resource
+metadata:
+  name: venue-db
+  owner: subagentes
+spec:
+  type: mongo
+  # Resources are versioned explicitly and pulled with IfNotPresent (the
+  # platform's rule for managed dependencies); move the version by editing
+  # this tag. 7.0 matches the mongod the service runs in development.
+  version: "7.0"
+  image: mongo:7.0
+  imagePullPolicy: IfNotPresent
+  port: 27017
+  # Single standalone instance (venues ADR-002): the service dropped Prisma
+  # for the native mongodb driver, and map-version integrity comes from the
+  # unique (venueId, version) index plus a boot-time pointer CAS, so no
+  # replica set is needed. Indexes are provisioned by the service itself.
+  command: ["--bind_ip_all"]
+  outputs:
+    - name: host
+    - name: port
+    - name: url
+      template: "mongodb://{{.host}}:{{.port}}/venue_db"
+  volumes:
+    - name: data
+      mountPath: /data/db
+  networking:
+    exposeToPlatform: false
