@@ -1,0 +1,37 @@
+http:
+    middlewares:
+        ninjava-auth-service-strip-0:
+            stripPrefix:
+                prefixes:
+                    - /ninjava-auth
+        ninjava-auth-service-strip-1:
+            stripPrefix:
+                prefixes:
+                    - /ninjava-auth
+    routers:
+        ninjava-auth-service:
+            rule: Host(`auth.ninjava.internal`)
+            service: ninjava-auth-service
+            entryPoints:
+                - web
+        ninjava-auth-service-alias-0:
+            rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/ninjava-auth`)
+            service: ninjava-auth-service
+            entryPoints:
+                - web
+                - websecure
+            middlewares:
+                - ninjava-auth-service-strip-0
+            tls: {}
+        ninjava-auth-service-alias-1:
+            rule: Host(`platform.traefik`) && PathPrefix(`/ninjava-auth`)
+            service: ninjava-auth-service
+            entryPoints:
+                - web
+            middlewares:
+                - ninjava-auth-service-strip-1
+    services:
+        ninjava-auth-service:
+            loadBalancer:
+                servers:
+                    - url: http://ninjava.auth-service:4000

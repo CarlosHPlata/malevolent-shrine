@@ -11,14 +11,12 @@ This guide shows how to add your own team, resources and applications.
 ```
 .
 ├── teams/                     # One Team manifest per team
-│   └── observability.yml
+│   └── infra.yml
 ├── appDefinitions/            # One folder per team
-│   └── observability/         #   that team's Resources and Applications
-│       ├── orders.yml
-│       ├── loki.yml
-│       └── ...
+│   └── infra/                 #   that team's Resources and Applications
+│       └── kafka.yml
 └── traefik/                   # The gateway: the URLs exposed through Traefik
-    ├── traefik.yml            #   static config (entrypoints, tracing, logs)
+    ├── traefik.yml            #   static config (entrypoints, access log, logs)
     └── dynamic/
         ├── tls.yml            #   tailnet certificate
         └── <team>-<app>.yml   #   one route file per exposed application
@@ -126,7 +124,7 @@ Each `env` entry sets exactly one of `value`, `valueFrom`, `template` or (Resour
 | A secret | `valueFrom: vault:<project>/<environment>/<secret-name>` (see the [secrets vault guide](https://carloshplata.github.io/shrine/guides/secrets-vault/)) |
 | Start order without reading any value | `spec.dependencies: [{kind, name, owner}]` |
 
-A `valueFrom` also makes Shrine deploy the target first. Two manifests that read from each other form a cycle, which Shrine rejects. [`appDefinitions/observability/customers.yml`](appDefinitions/observability/customers.yml) shows how to avoid one by building the address from `{{.team}}`.
+A `valueFrom` also makes Shrine deploy the target first. Two manifests that read from each other form a cycle, which Shrine rejects. To avoid one, build the address from the container's host name instead of a `valueFrom`: a container's host is `<team>.<name>`, so `template: "http://{{.team}}.orders:3000"` reaches the `orders` app of the same team.
 
 Never commit plaintext secrets. Use `vault:` references or `generated: true`.
 
@@ -159,7 +157,7 @@ The hosts in use today:
 | `apps.tail9a6ddb.ts.net` with `tls: true` | The tailnet, over HTTPS, using the certificate in [`traefik/dynamic/tls.yml`](traefik/dynamic/tls.yml) |
 | `platform.traefik` | Other containers on the platform network |
 
-If you only need another app to reach your container directly, without a public route, set `exposeToPlatform: true` and leave out `routing` ([`alloy.yml`](appDefinitions/observability/alloy.yml) is an example).
+If you only need another app to reach your container directly, without a public route, set `exposeToPlatform: true` and leave out `routing`.
 
 ### Route files and generated output
 
@@ -179,6 +177,36 @@ shrine deploy --path .
 ```
 
 To deploy a single team, run `shrine deploy team <team>`. To remove a team's containers, run `shrine teardown <team>`. Teardown leaves the team's route files in `traefik/dynamic/`, so delete those yourself.
+
+## Observability
+
+[`observability/`](observability/) runs Alloy, Tempo, Loki, Prometheus and Grafana with docker compose, outside Shrine, because they need config files bind-mounted and Shrine volumes are named volumes only. Grafana is at `https://apps.tail9a6ddb.ts.net/grafana` (route: [`traefik/dynamic/observability-grafana.yml`](traefik/dynamic/observability-grafana.yml), hand-written).
+
+```bash
+cd observability
+cp .env.example .env      # GRAFANA_ADMIN_PASSWORD, from Infisical ops/prod/GRAFANA_ADMIN_PASSWORD
+docker compose up -d
+```
+
+What is collected:
+
+| Signal | Source | Stored in |
+|--------|--------|-----------|
+| Traces | Traefik starts a trace for every request and forwards the W3C `traceparent` header to your app | Tempo (72 h) |
+| Logs | stdout/stderr of every container, labelled `container` and `team`. Traefik access-log lines keep `trace_id` and link to the trace | Loki (7 d) |
+| Metrics | Traefik (per router and service), the host, and the stack itself | Prometheus (15 d / 2 GB) |
+
+To add your app's own spans to the trace Traefik started, use an OpenTelemetry SDK and point it at the collector on the platform network:
+
+```yaml
+env:
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: http://observability.alloy:4318
+  - name: OTEL_SERVICE_NAME
+    value: my-api
+networking:
+  exposeToPlatform: true   # needed to reach observability.alloy
+```
 
 ## Checklist for a new team
 

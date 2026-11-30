@@ -4,3 +4,4 @@ traefik/dynamic/registry.yml
 traefik/dynamic/personal-finances.yml
 personal/
 personal.yml
+observability/.env

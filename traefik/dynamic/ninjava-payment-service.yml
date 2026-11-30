@@ -1,0 +1,37 @@
+http:
+    middlewares:
+        ninjava-payment-service-strip-0:
+            stripPrefix:
+                prefixes:
+                    - /ninjava-payments
+        ninjava-payment-service-strip-1:
+            stripPrefix:
+                prefixes:
+                    - /ninjava-payments
+    routers:
+        ninjava-payment-service:
+            rule: Host(`payment.ninjava.internal`)
+            service: ninjava-payment-service
+            entryPoints:
+                - web
+        ninjava-payment-service-alias-0:
+            rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/ninjava-payments`)
+            service: ninjava-payment-service
+            entryPoints:
+                - web
+                - websecure
+            middlewares:
+                - ninjava-payment-service-strip-0
+            tls: {}
+        ninjava-payment-service-alias-1:
+            rule: Host(`platform.traefik`) && PathPrefix(`/ninjava-payments`)
+            service: ninjava-payment-service
+            entryPoints:
+                - web
+            middlewares:
+                - ninjava-payment-service-strip-1
+    services:
+        ninjava-payment-service:
+            loadBalancer:
+                servers:
+                    - url: http://ninjava.payment-service:3000

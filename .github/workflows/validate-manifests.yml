@@ -1,0 +1,54 @@
+name: Validate manifests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-manifests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Bump this to validate against a newer shrine release.
+  SHRINE_VERSION: v1.3.1
+
+jobs:
+  shrine-dry-run:
+    name: shrine deploy --dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shrine ${{ env.SHRINE_VERSION }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/CarlosHPlata/shrine/releases/download/${SHRINE_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/shrine_linux_amd64.tar.gz"
+          curl -fsSLO "$base/checksums.txt"
+          grep ' shrine_linux_amd64.tar.gz$' checksums.txt | sha256sum -c -
+          tar -xzf shrine_linux_amd64.tar.gz shrine
+          install -m 0755 shrine /usr/local/bin/shrine
+          shrine version
+
+      # Use the CI-only config in .github/shrine (registry aliases, no
+      # credentials) and a throwaway state, so every run starts empty.
+      - name: Prepare isolated shrine config and state
+        run: |
+          mkdir -p "$RUNNER_TEMP/shrine-state"
+          echo "SHRINE_CONFIG_DIR=$GITHUB_WORKSPACE/.github/shrine" >> "$GITHUB_ENV"
+          echo "SHRINE_STATE_DIR=$RUNNER_TEMP/shrine-state" >> "$GITHUB_ENV"
+
+      # Teams must be in state before deploy can check owners and quotas.
+      - name: Apply teams
+        run: shrine apply teams --path .
+
+      # Parses every manifest, checks owners, quotas, valueFrom wiring, cycles
+      # and routing, and prints the plan. It doesn't touch Docker or the vault.
+      - name: Dry-run deploy
+        run: shrine deploy --dry-run --path .
