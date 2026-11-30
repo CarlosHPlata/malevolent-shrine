@@ -1,5 +1,5 @@
 # Venue Service: venue catalogue, layout geometries and seating maps
-# (Node + Express + Prisma). Source: https://github.com/HectorBarrera13/venues
+# (Node + Express + native mongodb driver). Source: https://github.com/HectorBarrera13/venues
 apiVersion: shrine/v1
 kind: Application
 metadata:
@@ -15,11 +15,10 @@ spec:
   imagePullPolicy: Pinned
   port: 3000
   replicas: 1
-  # No command override: the image starts its server and nothing else. Schema
-  # migrations are versioned files (prisma/migrations) applied by the service
-  # itself at boot through Prisma's migration library — like EF Core's
-  # Database.Migrate() in sap-atitos' booking — so the automatic deploy never
-  # runs repo scripts.
+  # No command override: the image starts its server and nothing else. There
+  # are no schema migrations to run (venues ADR-001/002): the service uses the
+  # native mongodb driver and provisions its indexes at boot, fail-fast, so
+  # the automatic deploy never runs repo scripts.
   routing:
     # The service owns /venues, /api/venues, /health and /ready, so no prefix
     # is stripped anywhere.
@@ -49,11 +48,10 @@ spec:
     - name: CORS_ALLOWED_ORIGINS
       value: "https://apps.tail9a6ddb.ts.net"
     # HS256 secret shared with the Auth service (Team Ninjava): the verifier
-    # must use the SAME secret the issuer signs with. The vault project is not
-    # provisioned for any team yet; once it exists, add:
-    #   - name: JWT_SECRET
-    #     valueFrom: vault:<project>/<environment>/JWT_SECRET
-    # Until then the service boots and serves public routes; token-protected
-    # routes answer 500 ("JWT_SECRET environment variable is not configured").
+    # must use the SAME secret the issuer signs with, so it reads the very
+    # vault path auth-service deploys with. Resolved at deploy time, so the
+    # value never lands in this manifest.
+    - name: JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
   networking:
     exposeToPlatform: true

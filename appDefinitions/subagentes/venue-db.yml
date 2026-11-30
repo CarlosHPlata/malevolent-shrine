@@ -7,23 +7,22 @@ metadata:
   owner: subagentes
 spec:
   type: mongo
-  image: mongo
-  # Pinned: no version in the manifest, shrine resolves the newest one on the
-  # first deploy and holds that digest; move it with
-  # "shrine bump resource venue-db" (optionally -v <version>).
-  imagePullPolicy: Pinned
+  # Resources are versioned explicitly and pulled with IfNotPresent (the
+  # platform's rule for managed dependencies); move the version by editing
+  # this tag. 7.0 matches the mongod the service runs in development.
+  image: mongo:7.0
+  imagePullPolicy: IfNotPresent
   port: 27017
-  # Prisma's MongoDB connector requires a replica set for relation writes, so
-  # the single node runs as rs0 (not optional). The set is initiated by the
-  # venue-db-init application (idempotent, no out-of-band repo scripts).
-  command: ["--replSet", "rs0", "--bind_ip_all"]
+  # Single standalone instance (venues ADR-002): the service dropped Prisma
+  # for the native mongodb driver, and map-version integrity comes from the
+  # unique (venueId, version) index plus a boot-time pointer CAS, so no
+  # replica set is needed. Indexes are provisioned by the service itself.
+  command: ["--bind_ip_all"]
   outputs:
     - name: host
     - name: port
-    # directConnection keeps the driver on this one node instead of
-    # re-discovering the member by its rs0 host name.
     - name: url
-      template: "mongodb://{{.host}}:{{.port}}/venue_db?replicaSet=rs0&directConnection=true"
+      template: "mongodb://{{.host}}:{{.port}}/venue_db"
   volumes:
     - name: data
       mountPath: /data/db
