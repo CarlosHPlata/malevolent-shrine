@@ -7,10 +7,10 @@ kind: Resource
 metadata:
   name: kafka
   owner: infra
-  # Teams other than infra that may read this resource's outputs. None yet:
-  # add each consuming team as
-  # access:
-  #   - <team>
+  # Teams other than infra that may read this resource's outputs.
+  access:
+    # event-management publishes the event lifecycle.
+    - aura
 spec:
   type: kafka
   version: "4.4.0"

@@ -32,13 +32,29 @@ spec:
       valueFrom: resource.event-db.url
     - name: SERVER_ADDR
       value: "0.0.0.0:3000"
-    # Shared environments never accept mock tokens (ADR-007).
-    - name: MOCK_AUTH
-      value: "false"
-    # Venue Service is not reachable from here and does not expose zones yet.
-    # When it is: set this to "false", add VENUE_SERVICE_URL, and read
-    # VENUE_SERVICE_TOKEN from the vault (vault:<project>/<env>/VENUE_SERVICE_TOKEN).
-    - name: MOCK_VENUE_SERVICE
-      value: "true"
+    # Auth Service (ninjava's auth-service) issues the HS256 tokens; this
+    # service verifies them locally, so it needs the same key (ADR-007). The
+    # service refuses to start without it.
+    - name: JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+    # Venue Service (subagentes' venue-service), through the gateway's name on
+    # the platform network. The client appends /venues/{id}, which lands on
+    # venue-service's platform.traefik alias /api/venues (prefix kept). Calls
+    # carry the organizer's own token.
+    - name: VENUE_SERVICE_URL
+      value: http://platform.traefik/api
+    # Event queue: the shared Kafka broker of the infra team (aura is listed in
+    # its metadata.access). The outbox relay publishes the event lifecycle
+    # (published, updated, cancelled) here for Booking and Search.
+    - name: KAFKA_BROKERS
+      valueFrom: resource.kafka.bootstrapServers
+    - name: KAFKA_EVENTS_TOPIC
+      value: events.lifecycle
+  # Required for a valueFrom into another team's resource: deploys infra's
+  # kafka before this app.
+  dependencies:
+    - kind: Resource
+      name: kafka
+      owner: infra
   networking:
     exposeToPlatform: true
