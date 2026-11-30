@@ -4,6 +4,9 @@ kind: Application
 metadata:
   name: booking
   owner: sap-atitos
+  # ninjava's payment-service reads this app's host and port to notify Booking.
+  access:
+    - ninjava
 spec:
   # No tag: under Pinned, Shrine resolves the newest version once and records it.
   image: reg:falcon/sapatitos-booking

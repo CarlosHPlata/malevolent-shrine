@@ -54,14 +54,23 @@ spec:
     # HS256 key shared with auth-service, which signs the tokens Booking forwards.
     - name: JWT_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
-    # Not set yet:
-    # - STRIPE_WEBHOOK_SECRET: until it exists every webhook is rejected. Stripe
-    #   can't reach the routes above anyway (none is public), so payments and
-    #   refunds that Stripe leaves pending stay PENDING until a public webhook
-    #   route and its signing secret are set up.
-    # - BOOKING_NOTIFY_URL / BOOKING_SERVICE_TOKEN: notifications are skipped until
-    #   the Booking Service is deployed.
-    # - TRUST_PROXY: the service has no 'trust proxy' setting yet, so the /payments
-    #   rate limit sees Traefik's IP for every request.
+    # Signing secret (whsec_...) of the Stripe test-mode endpoint; it verifies
+    # Stripe-Signature on POST /webhooks/payments. Stripe still can't reach that
+    # route (none of the routes above is public), so payments and refunds that
+    # Stripe leaves pending stay PENDING until a public webhook route exists.
+    - name: STRIPE_WEBHOOK_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/STRIPE_WEBHOOK_SECRET
+    # Booking's container on the platform network (sap-atitos.booking:8080). The
+    # service appends /internal/payments/result and only notifies FAILED payments.
+    - name: BOOKING_HOST
+      valueFrom: application.booking.host
+    - name: BOOKING_PORT
+      valueFrom: application.booking.port
+    - name: BOOKING_NOTIFY_URL
+      template: "http://{{.BOOKING_HOST}}:{{.BOOKING_PORT}}"
+  dependencies:
+    - kind: Application
+      name: booking
+      owner: sap-atitos
   networking:
     exposeToPlatform: true
