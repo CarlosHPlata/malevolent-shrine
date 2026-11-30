@@ -1,0 +1,76 @@
+# Ticket D-Saster Payments: charges, captures and refunds for ticket purchases (Node + Express).
+apiVersion: shrine/v1
+kind: Application
+metadata:
+  name: payment-service
+  owner: ninjava
+spec:
+  # Pushed by the repo's release workflow (docker-image job) on every vX.Y.Z tag.
+  # No tag: under Pinned, Shrine resolves the newest version once and records it;
+  # move it with `shrine bump application payment-service -v <version>`.
+  image: reg:falcon/ninjava-payment-service
+  imagePullPolicy: Pinned
+  port: 3000
+  replicas: 1
+  # The service never migrates on its own and Shrine has no one-off jobs, so the
+  # pending migrations run here, right before the server starts. knex is a
+  # production dependency and db/migrations ships in the image; knex's own lock
+  # keeps two starts from migrating at once. Seeds never run.
+  command:
+    - sh
+    - -c
+    - ./node_modules/.bin/knex migrate:latest && exec node src/index.js
+  routing:
+    domain: payment.ninjava.internal
+    aliases:
+      # The tailnet name of this node. The prefix is stripped, so the service
+      # still sees /payments, /webhooks/payments, /health.
+      - host: apps.tail9a6ddb.ts.net
+        pathPrefix: /ninjava-payments
+        stripPrefix: true
+        tls: true
+      # The gateway's own name on the platform network, for the Booking Service.
+      - host: platform.traefik
+        pathPrefix: /ninjava-payments
+        stripPrefix: true
+  env:
+    - name: APP_ENV
+      value: production
+    - name: PORT
+      value: "3000"
+    # The default is the in-memory store, which loses every payment on restart.
+    - name: PAYMENT_STORE
+      value: postgres
+    - name: DATABASE_URL
+      valueFrom: resource.payment-db.url
+    # Stripe in test mode: authorize, capture and refund go to api.stripe.com, so
+    # the container needs outbound internet access. Payment methods are Stripe
+    # ids such as pm_card_visa, not the fake provider's tok_* tokens.
+    - name: PAYMENT_PROVIDER
+      value: stripe
+    # Test key only (sk_test_...), never a live key.
+    - name: STRIPE_SECRET_KEY
+      valueFrom: vault:ticketdsaster-ry-tc/prod/STRIPE_SECRET_KEY
+    # HS256 key shared with auth-service, which signs the tokens Booking forwards.
+    - name: JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+    # Signing secret (whsec_...) of the Stripe test-mode endpoint; it verifies
+    # Stripe-Signature on POST /webhooks/payments. Stripe still can't reach that
+    # route (none of the routes above is public), so payments and refunds that
+    # Stripe leaves pending stay PENDING until a public webhook route exists.
+    - name: STRIPE_WEBHOOK_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/STRIPE_WEBHOOK_SECRET
+    # Booking's container on the platform network (sap-atitos.booking:8080). The
+    # service appends /internal/payments/result and only notifies FAILED payments.
+    - name: BOOKING_HOST
+      valueFrom: application.booking.host
+    - name: BOOKING_PORT
+      valueFrom: application.booking.port
+    - name: BOOKING_NOTIFY_URL
+      template: "http://{{.BOOKING_HOST}}:{{.BOOKING_PORT}}"
+  dependencies:
+    - kind: Application
+      name: booking
+      owner: sap-atitos
+  networking:
+    exposeToPlatform: true
