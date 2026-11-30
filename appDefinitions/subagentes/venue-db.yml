@@ -10,6 +10,7 @@ spec:
   # Resources are versioned explicitly and pulled with IfNotPresent (the
   # platform's rule for managed dependencies); move the version by editing
   # this tag. 7.0 matches the mongod the service runs in development.
+  version: "7.0"
   image: mongo:7.0
   imagePullPolicy: IfNotPresent
   port: 27017
