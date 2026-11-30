@@ -8,8 +8,7 @@ spec:
   quotas:
     # event-management
     maxApps: 1
-    # event-db, event-kafka
-    maxResources: 2
+    # event-db. Kafka is the shared broker of the infra team.
+    maxResources: 1
     allowedResourceTypes:
       - postgres
-      - kafka

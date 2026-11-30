@@ -7,11 +7,10 @@ metadata:
   name: event-management
   owner: aura
 spec:
-  # Published by the service's release workflow to the tailnet registry
-  # (gateway.tail9a6ddb.ts.net:5000/aura-event-management). Only prerelease
-  # tags exist so far; move this tag forward with each release.
-  image: reg:falcon/aura-event-management:0.0.0-beta
-  imagePullPolicy: IfNotPresent
+  # Published by the service's release workflow to the tailnet registry. No
+  # tag: under Pinned, Shrine resolves the newest version once and records it.
+  image: reg:falcon/aura-event-management
+  imagePullPolicy: Pinned
   port: 3000
   replicas: 1
   routing:
@@ -31,9 +30,6 @@ spec:
   env:
     - name: DATABASE_URL
       valueFrom: resource.event-db.url
-    # Read once the outbox relay exists (TMP08); ignored by older images.
-    - name: KAFKA_BROKERS
-      valueFrom: resource.event-kafka.brokers
     - name: SERVER_ADDR
       value: "0.0.0.0:3000"
     # Shared environments never accept mock tokens (ADR-007).
