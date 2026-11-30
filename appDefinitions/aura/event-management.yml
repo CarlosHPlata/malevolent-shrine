@@ -1,0 +1,60 @@
+# Dsaster Event Service (Rust + Axum): event creation, venue pricing, sales
+# windows, scheduling and propagation to Booking and Search.
+# Source: https://github.com/hjanssena/dsaster-event-management
+apiVersion: shrine/v1
+kind: Application
+metadata:
+  name: event-management
+  owner: aura
+spec:
+  # Published by the service's release workflow to the tailnet registry. No
+  # tag: under Pinned, Shrine resolves the newest version once and records it.
+  image: reg:falcon/aura-event-management
+  imagePullPolicy: Pinned
+  port: 3000
+  replicas: 1
+  routing:
+    # Everything, including /swagger-ui and /health, on the internal name.
+    domain: event-management.aura.internal
+    aliases:
+      # The gateway's name on the platform network, for other teams' services
+      # (Booking Service recovers state from the public endpoints).
+      - host: platform.traefik
+        pathPrefix: /api/v1/events
+        stripPrefix: false
+      # The tailnet name of this node, for the frontends.
+      - host: apps.tail9a6ddb.ts.net
+        pathPrefix: /api/v1/events
+        stripPrefix: false
+        tls: true
+  env:
+    - name: DATABASE_URL
+      valueFrom: resource.event-db.url
+    - name: SERVER_ADDR
+      value: "0.0.0.0:3000"
+    # Auth Service (ninjava's auth-service) issues the HS256 tokens; this
+    # service verifies them locally, so it needs the same key (ADR-007). The
+    # service refuses to start without it.
+    - name: JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+    # Venue Service (subagentes' venue-service), through the gateway's name on
+    # the platform network. The client appends /venues/{id}, which lands on
+    # venue-service's platform.traefik alias /api/venues (prefix kept). Calls
+    # carry the organizer's own token.
+    - name: VENUE_SERVICE_URL
+      value: http://platform.traefik/api
+    # Event queue: the shared Kafka broker of the infra team (aura is listed in
+    # its metadata.access). The outbox relay publishes the event lifecycle
+    # (published, updated, cancelled) here for Booking and Search.
+    - name: KAFKA_BROKERS
+      valueFrom: resource.kafka.bootstrapServers
+    - name: KAFKA_EVENTS_TOPIC
+      value: events.lifecycle
+  # Required for a valueFrom into another team's resource: deploys infra's
+  # kafka before this app.
+  dependencies:
+    - kind: Resource
+      name: kafka
+      owner: infra
+  networking:
+    exposeToPlatform: true
