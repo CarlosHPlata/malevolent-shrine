@@ -6,13 +6,17 @@ metadata:
   owner: error200
 spec:
   image: reg:falcon/error200-dsaster-searchservice
-  imagePullPolicy: Pinned 
+  imagePullPolicy: Pinned
   port: 5201
   replicas: 1
   routing:
+    # Everything, including /swagger and /health, at the root of the internal
+    # name: the app has no global prefix.
     domain: dsaster-search.dsaster.internal
-    pathPrefix: /search
     aliases:
+      # The tailnet name of this node. The prefix is stripped, so the service
+      # still sees /events, /swagger and /health
+      # (e.g. /search/events reaches /events).
       - host: apps.tail9a6ddb.ts.net
         pathPrefix: /search
         stripPrefix: true
@@ -22,5 +26,12 @@ spec:
       value: "5201"
     - name: ELASTICSEARCH_URL
       valueFrom: resource.elasticsearch.url
+    # The /search prefix of the alias above, which Traefik strips. The served
+    # OpenAPI spec lists it as the server, so Swagger UI "Try it out" calls
+    # /search/events instead of /events. Keep it equal to the alias's
+    # pathPrefix. Needs an image with DSaster-SearchService#48; older images
+    # ignore it.
+    - name: PUBLIC_BASE_PATH
+      value: /search
   networking:
     exposeToPlatform: true
