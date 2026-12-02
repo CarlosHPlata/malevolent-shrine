@@ -16,14 +16,20 @@ spec:
   routing:
     domain: booking.sap-atitos.internal
     aliases:
-      # The tailnet name of this node; the API serves from /, so the prefix is stripped.
+      # The tailnet name of this node. The prefix is kept: the API serves under
+      # /booking itself (PathBase below), so its cookie paths and Location
+      # headers include it (e.g. /booking/events/{id}/tickets).
       - host: apps.tail9a6ddb.ts.net
         pathPrefix: /booking
-        stripPrefix: true
+        stripPrefix: false
         tls: true
   env:
     - name: ASPNETCORE_ENVIRONMENT
       value: Production
+    # The /booking prefix of the alias above, which Traefik keeps. Keep it equal
+    # to the alias's pathPrefix. Paths without it (internal domain) still work.
+    - name: PathBase
+      value: /booking
     - name: ConnectionStrings__DefaultConnection
       valueFrom: resource.booking-db.connectionString
     - name: ConnectionStrings__Redis
