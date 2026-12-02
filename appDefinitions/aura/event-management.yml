@@ -17,15 +17,18 @@ spec:
     # Everything, including /swagger-ui and /health, on the internal name.
     domain: event-management.aura.internal
     aliases:
+      # Every aura path lives under /aura on the shared hosts. The prefix is
+      # stripped, so the service still sees /api/v1/events, /swagger-ui and
+      # /health (e.g. /aura/api/v1/events reaches /api/v1/events).
       # The gateway's name on the platform network, for other teams' services
       # (Booking Service recovers state from the public endpoints).
       - host: platform.traefik
-        pathPrefix: /api/v1/events
-        stripPrefix: false
+        pathPrefix: /aura
+        stripPrefix: true
       # The tailnet name of this node, for the frontends.
       - host: apps.tail9a6ddb.ts.net
-        pathPrefix: /api/v1/events
-        stripPrefix: false
+        pathPrefix: /aura
+        stripPrefix: true
         tls: true
   env:
     - name: DATABASE_URL
