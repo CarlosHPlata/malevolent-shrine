@@ -35,6 +35,12 @@ spec:
       valueFrom: resource.event-db.url
     - name: SERVER_ADDR
       value: "0.0.0.0:3000"
+    # The /aura prefix of the aliases above, which Traefik strips. Swagger UI
+    # and the served OpenAPI spec put it in the URLs they give the browser
+    # (spec URL, "Try it out" server, /swagger-ui redirect). Keep it equal to
+    # the aliases' pathPrefix. Needs an image with dsaster-event-management#48.
+    - name: PUBLIC_BASE_PATH
+      value: /aura
     # Auth Service (ninjava's auth-service) issues the HS256 tokens; this
     # service verifies them locally, so it needs the same key (ADR-007). The
     # service refuses to start without it.
