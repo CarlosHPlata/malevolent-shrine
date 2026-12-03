@@ -59,6 +59,26 @@ spec:
       valueFrom: resource.kafka.bootstrapServers
     - name: KAFKA_EVENTS_TOPIC
       value: events.lifecycle
+    # Span export to Tempo through the platform's Alloy collector (OTLP/HTTP,
+    # protobuf), so Traefik's traces continue into this service (ADR-012).
+    # Needs an image with dsaster-event-management#51; older images ignore these.
+    # http:// only: the service's exporter is built without TLS.
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://observability.alloy:4318
+    - name: OTEL_SERVICE_NAME
+      value: event-management
+    # One export attempt, and the longest wait for the last export on shutdown.
+    - name: OTEL_EXPORTER_OTLP_TIMEOUT_MS
+      value: "10000"
+    # Longest wait between two exports.
+    - name: OTEL_TRACES_EXPORT_INTERVAL_MS
+      value: "5000"
+    # Spans waiting for export (new ones are dropped while it is full), and the
+    # most spans per export, which must not exceed the queue.
+    - name: OTEL_TRACES_EXPORT_MAX_QUEUE_SIZE
+      value: "2048"
+    - name: OTEL_TRACES_EXPORT_BATCH_SIZE
+      value: "512"
   # Required for a valueFrom into another team's resource: deploys infra's
   # kafka before this app.
   dependencies:
