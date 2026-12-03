@@ -43,6 +43,14 @@ spec:
       value: "00:00:10"
     - name: Payment__CaptureAttempts
       value: "1"
+    # payment-service's platform.traefik alias, kept for Booking (prefix stripped).
+    # Without it the Payment client is not registered.
+    - name: Payment__BaseUrl
+      value: http://platform.traefik/ninjava-payments/
+    # Kafka bootstrap servers: ticketSold publisher and events.lifecycle consumer.
+    # Needs sap-atitos in metadata.access of appDefinitions/infra/kafka.yml.
+    - name: ConnectionStrings__Kafka
+      valueFrom: resource.kafka.bootstrapServers
     # Traces to the platform's Alloy collector (observability/docker-compose.yml).
     - name: OTEL_EXPORTER_OTLP_ENDPOINT
       value: http://observability.alloy:4318
@@ -54,3 +62,7 @@ spec:
       value: service.namespace=sap-atitos,deployment.environment=production
   networking:
     exposeToPlatform: true
+  dependencies:
+    - kind: Resource
+      name: kafka
+      owner: infra
