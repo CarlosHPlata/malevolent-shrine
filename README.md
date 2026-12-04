@@ -196,17 +196,72 @@ What is collected:
 | Logs | stdout/stderr of every container, labelled `container` and `team`. Traefik access-log lines keep `trace_id` and link to the trace | Loki (7 d) |
 | Metrics | Traefik (per router and service), the host, and the stack itself | Prometheus (15 d / 2 GB) |
 
-To add your app's own spans to the trace Traefik started, use an OpenTelemetry SDK and point it at the collector on the platform network:
+### Connecting your application
+
+Logs and Traefik's traces need nothing from you. **Your app's own spans and metrics** go to the Alloy collector over OTLP:
+
+| Address | Protocol |
+|---------|----------|
+| `http://observability.alloy:4318` | OTLP/HTTP (protobuf) |
+| `http://observability.alloy:4317` | OTLP/gRPC |
+
+Alloy is only reachable on the `shrine.platform` network, and only over plain `http://` (no TLS). Alloy then sends traces to Tempo, metrics to Prometheus and logs to Loki.
+
+**1. Wire the manifest.** Set the standard OpenTelemetry variables and put the app on the platform network:
 
 ```yaml
-env:
-  - name: OTEL_EXPORTER_OTLP_ENDPOINT
-    value: http://observability.alloy:4318
-  - name: OTEL_SERVICE_NAME
-    value: my-api
-networking:
-  exposeToPlatform: true   # needed to reach observability.alloy
+spec:
+  env:
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://observability.alloy:4318
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL     # match the port: http/protobuf for 4318, grpc for 4317
+      value: http/protobuf
+    - name: OTEL_SERVICE_NAME               # the name you search for in Grafana
+      value: my-api
+    - name: OTEL_RESOURCE_ATTRIBUTES        # optional, helps filter by team
+      value: service.namespace=<team>,deployment.environment=production
+  networking:
+    exposeToPlatform: true                  # required to reach observability.alloy
 ```
+
+Set `OTEL_EXPORTER_OTLP_PROTOCOL` explicitly. SDK defaults differ: .NET and Java default to `grpc`, and gRPC sent to 4318 fails. [`appDefinitions/sap-atitos/booking.yml`](appDefinitions/sap-atitos/booking.yml) and [`appDefinitions/aura/event-management.yml`](appDefinitions/aura/event-management.yml) are working examples.
+
+**2. Add the SDK to your code.** The variables only configure an exporter. If the image doesn't include and start an OpenTelemetry SDK, they are silently ignored. Install the SDK, the OTLP exporter and the HTTP server/client instrumentation for your language. For example, in .NET:
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .WithTracing(t => t
+        .AddAspNetCoreInstrumentation()   // continues Traefik's trace from the traceparent header
+        .AddHttpClientInstrumentation()   // propagates it to the services you call
+        .AddOtlpExporter())               // reads the OTEL_* variables
+    .WithMetrics(m => m
+        .AddAspNetCoreInstrumentation()
+        .AddOtlpExporter());
+```
+
+Other languages: the Java agent (`-javaagent:opentelemetry-javaagent.jar`), `@opentelemetry/auto-instrumentations-node` for Node.js, and `opentelemetry-instrument` for Python all read the same variables.
+
+Gotchas:
+- **Don't set the endpoint in code.** If the endpoint comes from `OTEL_EXPORTER_OTLP_ENDPOINT`, the SDK appends `/v1/traces` and `/v1/metrics` itself. If you set it in code (e.g. `options.Endpoint`), it usually doesn't, so you must give the full URL.
+- **Don't export logs over OTLP.** Alloy already sends every container's stdout/stderr to Loki, so OTLP logs would arrive twice. Log to the console instead.
+- **The incoming request must be instrumented** (server instrumentation above). Otherwise your spans start a new trace instead of joining the one Traefik started.
+
+**3. Check that it works.** Redeploy, send a request through the gateway, then open Grafana:
+
+- **Traces:** Explore → Tempo → Search, filter `service.name = my-api`. Your spans should sit under Traefik's span for the same request.
+- **Logs:** Explore → Loki, `{container="<team>.<app>"}` or `{team="<team>"}`.
+- **Metrics:** Explore → Prometheus, look for metrics with `job="<service.namespace>/my-api"` (or `job="my-api"` without a namespace).
+
+If nothing shows up after a request:
+
+```bash
+docker inspect <team>.<app> --format '{{range .Config.Env}}{{println .}}{{end}}' | grep OTEL   # variables deployed?
+docker network inspect shrine.platform --format '{{range .Containers}}{{.Name}} {{end}}'      # app on the platform network?
+docker logs <team>.<app> 2>&1 | grep -i -E 'otlp|opentelemetry|export'                        # exporter errors?
+docker logs observability.alloy 2>&1 | tail -50                                               # collector errors?
+```
+
+No exporter errors and no spans usually means the SDK isn't set up in the code (step 2).
 
 ## Checklist for a new team
 
@@ -216,4 +271,5 @@ networking:
 - [ ] Each `valueFrom: resource.<name>.<key>` points at a key listed in that resource's `outputs`
 - [ ] Secrets use `vault:` or `generated: true`, never plaintext
 - [ ] Exposed apps have `routing.domain` and `networking.exposeToPlatform: true`
+- [ ] Apps that send traces/metrics set `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL` and `OTEL_SERVICE_NAME` (see [Connecting your application](#connecting-your-application))
 - [ ] `shrine deploy --dry-run` passes, and the new `traefik/dynamic/<team>-*.yml` files are committed
