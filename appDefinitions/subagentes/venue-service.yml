@@ -24,18 +24,9 @@ spec:
     # is stripped anywhere.
     domain: venue-service.subagentes.internal
     aliases:
-      # The gateway's name on the platform network, for other teams' services
-      # (Team Aura's event-service reads the venue catalogue).
-      - host: platform.traefik
-        pathPrefix: /api/venues
-        stripPrefix: false
       # The tailnet name of this node, for the shared Backstage front-end.
       - host: apps.tail9a6ddb.ts.net
         pathPrefix: /venues
-        stripPrefix: false
-        tls: true
-      - host: apps.tail9a6ddb.ts.net
-        pathPrefix: /api/venues
         stripPrefix: false
         tls: true
   env:
@@ -53,5 +44,64 @@ spec:
     # value never lands in this manifest.
     - name: JWT_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+      # Venue Service: venue catalogue, layout geometries and seating maps
+# (Node + Express + native mongodb driver). Source: https://github.com/HectorBarrera13/venues
+apiVersion: shrine/v1
+kind: Application
+metadata:
+  name: venue-service
+  owner: subagentes
+spec:
+  # Published by the service's release workflow to the tailnet registry
+  # (gateway.tail9a6ddb.ts.net:5000/subagentes-venue-service).
+  image: reg:falcon/subagentes-venue-service
+  imagePullPolicy: Pinned
+  port: 3000
+  replicas: 1
+  # No command override: the image starts its server and nothing else. There
+  # are no schema migrations to run (venues ADR-001/002): the service uses the
+  # native mongodb driver and provisions its indexes at boot, fail-fast, so
+  # the automatic deploy never runs repo scripts.
+  routing:
+    # The service owns /venues/** — including /venues/health and /venues/ready
+    # (venues#41) — so no prefix is stripped anywhere. Each team owns one path
+    # prefix on the shared hosts; /api is left free for whoever needs it.
+    domain: venue-service.subagentes.internal
+    aliases:
+      # The gateway's name on the platform network, for other teams' services
+      # (Team Aura's event-service appends /venues/{id} to its base URL).
+      - host: platform.traefik
+        pathPrefix: /venues
+        stripPrefix: false
+      # The tailnet name of this node, for the shared Backstage front-end.
+      - host: apps.tail9a6ddb.ts.net
+        pathPrefix: /venues
+        stripPrefix: false
+        tls: true
+  env:
+    - name: NODE_ENV
+      value: production
+    - name: DATABASE_URL
+      valueFrom: resource.venue-db.url
+    # The Backstage is served from this same tailnet node; stated explicitly
+    # so non-same-origin browser calls pass the CORS check.
+    - name: CORS_ALLOWED_ORIGINS
+      value: "https://apps.tail9a6ddb.ts.net"
+    # HS256 secret shared with the Auth service (Team Ninjava): the verifier
+    # must use the SAME secret the issuer signs with, so it reads the very
+    # vault path auth-service deploys with. Resolved at deploy time, so the
+    # value never lands in this manifest.
+    - name: JWT_SECRET
+      valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+    # Span export to Tempo through the platform's Alloy collector (OTLP/HTTP,
+    # 4318), same wiring as aura's event-management and sap-atitos' booking.
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://observability.alloy:4318
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL # match the port: http/protobuf for 4318, grpc for 4317
+      value: http/protobuf
+    - name: OTEL_SERVICE_NAME # the name you search for in Grafana
+      value: venue-service
+    - name: OTEL_RESOURCE_ATTRIBUTES # optional, helps filter by team
+      value: service.namespace=subagentes,deployment.environment=production
   networking:
     exposeToPlatform: true
