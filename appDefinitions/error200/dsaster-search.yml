@@ -33,5 +33,13 @@ spec:
     # ignore it.
     - name: PUBLIC_BASE_PATH
       value: /search
+    # Spans and metrics to Tempo and Prometheus through the platform's Alloy
+    # collector (OTLP/HTTP), so Traefik's traces continue into this service.
+    # Needs an image with DSaster-SearchService v1.3.0; older images ignore
+    # these. http:// only: the exporters are built without TLS.
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://observability.alloy:4318
+    - name: OTEL_SERVICE_NAME
+      value: dsaster-search
   networking:
     exposeToPlatform: true
