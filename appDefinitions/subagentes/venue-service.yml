@@ -38,6 +38,12 @@ spec:
         pathPrefix: /api/venues
         stripPrefix: false
         tls: true
+  # Cross-team reference: alloy belongs to observability, so the dependency
+  # must be declared explicitly (cross-team valueFrom is never inferred).
+  dependencies:
+    - kind: Application
+      name: alloy
+      owner: observability
   env:
     - name: NODE_ENV
       value: production
@@ -53,5 +59,16 @@ spec:
     # value never lands in this manifest.
     - name: JWT_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+    # Traces go to Alloy over OTLP HTTP (4318), which forwards them to Tempo.
+    # Address resolved from the alloy application instead of hard-coding it,
+    # same pattern as observability's cart/customers/orders.
+    - name: ALLOY_HOST
+      valueFrom: application.alloy.host
+    - name: ALLOY_PORT
+      valueFrom: application.alloy.port
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      template: "http://{{.ALLOY_HOST}}:{{.ALLOY_PORT}}"
+    - name: OTEL_SERVICE_NAME
+      value: venue-service
   networking:
     exposeToPlatform: true
