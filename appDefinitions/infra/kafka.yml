@@ -11,6 +11,8 @@ metadata:
   access:
     # event-management publishes the event lifecycle.
     - aura
+    # sap-atitos (Booking) publishes ticketSold and consumes the event lifecycle.
+    - sap-atitos
 spec:
   type: kafka
   version: "4.4.0"
