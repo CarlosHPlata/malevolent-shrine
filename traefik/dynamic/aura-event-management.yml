@@ -1,0 +1,37 @@
+http:
+    middlewares:
+        aura-event-management-strip-0:
+            stripPrefix:
+                prefixes:
+                    - /aura
+        aura-event-management-strip-1:
+            stripPrefix:
+                prefixes:
+                    - /aura
+    routers:
+        aura-event-management:
+            rule: Host(`event-management.aura.internal`)
+            service: aura-event-management
+            entryPoints:
+                - web
+        aura-event-management-alias-0:
+            rule: Host(`platform.traefik`) && PathPrefix(`/aura`)
+            service: aura-event-management
+            entryPoints:
+                - web
+            middlewares:
+                - aura-event-management-strip-0
+        aura-event-management-alias-1:
+            rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/aura`)
+            service: aura-event-management
+            entryPoints:
+                - web
+                - websecure
+            middlewares:
+                - aura-event-management-strip-1
+            tls: {}
+    services:
+        aura-event-management:
+            loadBalancer:
+                servers:
+                    - url: http://aura.event-management:3000
