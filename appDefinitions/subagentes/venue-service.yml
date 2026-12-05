@@ -7,10 +7,7 @@ metadata:
   owner: subagentes
 spec:
   # Published by the service's release workflow to the tailnet registry
-  # (gateway.tail9a6ddb.ts.net:5000/subagentes-venue-service). Pinned: the
-  # manifest names only the repository and shrine owns the version — each new
-  # deploy runs the pinned digest, and "shrine bump application venue-service"
-  # moves the pin to the newest release the workflow pushed.
+  # (gateway.tail9a6ddb.ts.net:5000/subagentes-venue-service).
   image: reg:falcon/subagentes-venue-service
   imagePullPolicy: Pinned
   port: 3000
@@ -20,22 +17,19 @@ spec:
   # native mongodb driver and provisions its indexes at boot, fail-fast, so
   # the automatic deploy never runs repo scripts.
   routing:
-    # The service owns /venues, /api/venues, /health and /ready, so no prefix
-    # is stripped anywhere.
+    # The service owns /venues/** — including /venues/health and /venues/ready
+    # (venues#41) — so no prefix is stripped anywhere. Each team owns one path
+    # prefix on the shared hosts; /api is left free for whoever needs it.
     domain: venue-service.subagentes.internal
     aliases:
       # The gateway's name on the platform network, for other teams' services
-      # (Team Aura's event-service reads the venue catalogue).
+      # (Team Aura's event-service appends /venues/{id} to its base URL).
       - host: platform.traefik
-        pathPrefix: /api/venues
+        pathPrefix: /venues
         stripPrefix: false
       # The tailnet name of this node, for the shared Backstage front-end.
       - host: apps.tail9a6ddb.ts.net
         pathPrefix: /venues
-        stripPrefix: false
-        tls: true
-      - host: apps.tail9a6ddb.ts.net
-        pathPrefix: /api/venues
         stripPrefix: false
         tls: true
   env:
@@ -53,5 +47,15 @@ spec:
     # value never lands in this manifest.
     - name: JWT_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
+    # Span export to Tempo through the platform's Alloy collector (OTLP/HTTP,
+    # 4318), same wiring as aura's event-management and sap-atitos' booking.
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://observability.alloy:4318
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL # match the port: http/protobuf for 4318, grpc for 4317
+      value: http/protobuf
+    - name: OTEL_SERVICE_NAME # the name you search for in Grafana
+      value: venue-service
+    - name: OTEL_RESOURCE_ATTRIBUTES # optional, helps filter by team
+      value: service.namespace=subagentes,deployment.environment=production
   networking:
     exposeToPlatform: true
