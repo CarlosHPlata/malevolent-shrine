@@ -44,11 +44,20 @@ datasources:
     url: http://observability.loki:3100
     editable: false
     jsonData:
-      # From a Traefik access-log line, open its trace.
+      # From a log line, open its trace.
       derivedFields:
+        # Traefik's access log ("TraceId").
         - name: TraceID
           matcherType: regex
           matcherRegex: '"TraceId":"(\w+)"'
+          datasourceUid: tempo
+          url: "$${__value.raw}"
+          urlDisplayLabel: View trace
+        # App JSON logs: pino and other OpenTelemetry log correlations write
+        # "trace_id".
+        - name: trace_id
+          matcherType: regex
+          matcherRegex: '"trace_id":"(\w+)"'
           datasourceUid: tempo
           url: "$${__value.raw}"
           urlDisplayLabel: View trace

@@ -178,5 +178,23 @@ loki.process "containers" {
     }
   }
 
+  // ninjava's auth-service JSON logs (pino): keep the trace id as structured
+  // metadata too. Never as a label: its cardinality is unbounded.
+  stage.match {
+    selector = "{container=\"ninjava.auth-service\"}"
+
+    stage.json {
+      expressions = {
+        trace_id = "trace_id",
+      }
+    }
+
+    stage.structured_metadata {
+      values = {
+        trace_id = "",
+      }
+    }
+  }
+
   forward_to = [loki.write.default.receiver]
 }

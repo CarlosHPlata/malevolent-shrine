@@ -193,8 +193,18 @@ What is collected:
 | Signal | Source | Stored in |
 |--------|--------|-----------|
 | Traces | Traefik starts a trace for every request and forwards the W3C `traceparent` header to your app | Tempo (72 h) |
-| Logs | stdout/stderr of every container, labelled `container` and `team`. Traefik access-log lines keep `trace_id` and link to the trace | Loki (7 d) |
+| Logs | stdout/stderr of every container, labelled `container` and `team`. Traefik access-log lines (`"TraceId"`) and app JSON log lines with a `"trace_id"` field link to the trace | Loki (7 d) |
 | Metrics | Traefik (per router and service), the host, and the stack itself | Prometheus (15 d / 2 GB) |
+
+### Alerts
+
+Grafana alert rules are code too: each file under [`observability/grafana/provisioning/alerting/`](observability/grafana/provisioning/alerting/) is loaded when Grafana starts (`docker restart observability.grafana` after a change) and can't be edited in the UI.
+
+| Rules | File |
+|-------|------|
+| auth-service (ninjava) | [`auth-service-alerts.yml`](observability/grafana/provisioning/alerting/auth-service-alerts.yml), generated in the TicketDSaster-Auth repo, don't edit by hand |
+
+There is no contact point yet: rules show and fire under **Alerting → Alert rules** but notify nobody.
 
 ### Connecting your application
 
@@ -202,7 +212,7 @@ Logs and Traefik's traces need nothing from you. **Your app's own spans and metr
 
 | Address | Protocol |
 |---------|----------|
-| `http://observability.alloy:4318` | OTLP/HTTP (protobuf) |
+| `http://observability.alloy:4318` | OTLP/HTTP (protobuf or JSON) |
 | `http://observability.alloy:4317` | OTLP/gRPC |
 
 Alloy is only reachable on the `shrine.platform` network, and only over plain `http://` (no TLS). Alloy then sends traces to Tempo, metrics to Prometheus and logs to Loki.
