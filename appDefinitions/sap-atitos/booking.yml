@@ -43,6 +43,11 @@ spec:
       value: "00:00:10"
     - name: Payment__CaptureAttempts
       value: "1"
+    # Temporary: without ForwardedHeaders__KnownNetworks__0 (the shrine.platform CIDR, still
+    # unknown) every fan arrives with Traefik's IP and shares one POST /purchase limit, so it is
+    # raised from the default 10/min until that CIDR is set; then drop this variable.
+    - name: RateLimit__Purchase__PermitLimit
+      value: "1000"
     # payment-service's platform.traefik alias, kept for Booking (prefix stripped).
     # Without it the Payment client is not registered.
     - name: Payment__BaseUrl
@@ -51,6 +56,11 @@ spec:
     # Needs sap-atitos in metadata.access of appDefinitions/infra/kafka.yml.
     - name: ConnectionStrings__Kafka
       valueFrom: resource.kafka.bootstrapServers
+    # event-management's platform.traefik alias (prefix stripped). With Kafka set, the
+    # events.lifecycle consumer first loads the published events from its public
+    # GET /api/v1/events, and Booking does not start without it.
+    - name: EventService__BaseUrl
+      value: http://platform.traefik/aura/
     # Traces to the platform's Alloy collector (observability/docker-compose.yml).
     - name: OTEL_EXPORTER_OTLP_ENDPOINT
       value: http://observability.alloy:4318
