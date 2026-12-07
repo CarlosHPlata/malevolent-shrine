@@ -6,19 +6,12 @@ http:
             entryPoints:
                 - web
         subagentes-venue-service-alias-0:
-            rule: Host(`platform.traefik`) && PathPrefix(`/api/venues`)
+            rule: Host(`platform.traefik`) && PathPrefix(`/venues`)
             service: subagentes-venue-service
             entryPoints:
                 - web
         subagentes-venue-service-alias-1:
             rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/venues`)
-            service: subagentes-venue-service
-            entryPoints:
-                - web
-                - websecure
-            tls: {}
-        subagentes-venue-service-alias-2:
-            rule: Host(`apps.tail9a6ddb.ts.net`) && PathPrefix(`/api/venues`)
             service: subagentes-venue-service
             entryPoints:
                 - web

@@ -48,10 +48,10 @@ spec:
       valueFrom: vault:ticketdsaster-ry-tc/prod/JWT_SECRET
     # Venue Service (subagentes' venue-service), through the gateway's name on
     # the platform network. The client appends /venues/{id}, which lands on
-    # venue-service's platform.traefik alias /api/venues (prefix kept). Calls
+    # venue-service's platform.traefik alias /venues (prefix kept). Calls
     # carry the organizer's own token.
     - name: VENUE_SERVICE_URL
-      value: http://platform.traefik/api
+      value: http://platform.traefik
     # Event queue: the shared Kafka broker of the infra team (aura is listed in
     # its metadata.access). The outbox relay publishes the event lifecycle
     # (published, updated, cancelled) here for Booking and Search.
