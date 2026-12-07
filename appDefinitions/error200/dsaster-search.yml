@@ -41,5 +41,26 @@ spec:
       value: http://observability.alloy:4318
     - name: OTEL_SERVICE_NAME
       value: dsaster-search
+    # Kafka bootstrap servers: events.lifecycle consumer (group search-service).
+    # Needs error200 in metadata.access of appDefinitions/infra/kafka.yml and an
+    # image with DSaster-SearchService#63; older images ignore these.
+    - name: KAFKA_BROKERS
+      valueFrom: resource.kafka.bootstrapServers
+    # event-management's platform.traefik alias (prefix stripped). With Kafka set,
+    # the consumer first loads the published events from its public
+    # GET /api/v1/events, and the service does not start without it.
+    - name: EVENT_SERVICE_URL
+      value: http://platform.traefik/aura
+    # venue-service's platform.traefik alias. The messages only carry the venue
+    # id; its name and city come from the public GET /venues/{id}. Required
+    # with Kafka set.
+    - name: VENUE_SERVICE_URL
+      value: http://platform.traefik
   networking:
     exposeToPlatform: true
+  # Required for a valueFrom into another team's resource: deploys infra's
+  # kafka before this app.
+  dependencies:
+    - kind: Resource
+      name: kafka
+      owner: infra

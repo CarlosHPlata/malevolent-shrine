@@ -13,6 +13,8 @@ metadata:
     - aura
     # sap-atitos (Booking) publishes ticketSold and consumes the event lifecycle.
     - sap-atitos
+    # error200 (dsaster-search) consumes the event lifecycle.
+    - error200
 spec:
   type: kafka
   version: "4.4.0"
