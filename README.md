@@ -194,7 +194,7 @@ What is collected:
 |--------|--------|-----------|
 | Traces | Traefik starts a trace for every request and forwards the W3C `traceparent` header to your app | Tempo (72 h) |
 | Logs | stdout/stderr of every container, labelled `container` and `team`. Traefik access-log lines (`"TraceId"`) and app JSON log lines with a `"trace_id"` field link to the trace | Loki (7 d) |
-| Metrics | Traefik (per router and service), the host, and the stack itself | Prometheus (15 d / 2 GB) |
+| Metrics | Traefik (per router and service), the host, the Kafka broker (topic offsets, consumer-group lag) and the stack itself | Prometheus (15 d / 2 GB) |
 
 ### Dashboards
 
@@ -203,6 +203,7 @@ Dashboards are code: each JSON file under [`observability/grafana/provisioning/d
 | Dashboard | File |
 |-----------|------|
 | Booking (sap-atitos) | [`sap-atitos/booking.json`](observability/grafana/provisioning/dashboards/sap-atitos/booking.json) |
+| Kafka events (infra) | [`infra/kafka.json`](observability/grafana/provisioning/dashboards/infra/kafka.json): events published per topic, consumer groups and lag, publish/process spans, logs |
 
 ### Alerts
 

@@ -1,0 +1,693 @@
+{
+  "uid": "infra-kafka",
+  "title": "Kafka events",
+  "description": "The shared Kafka broker (infra.kafka): events published per topic, consumer groups and their lag, the apps' publish/process spans, and logs. Broker metrics come from prometheus.exporter.kafka in observability/alloy/config.alloy. Provisioned from malevolent-shrine observability/grafana/provisioning/dashboards/infra/kafka.json.",
+  "tags": [
+    "infra",
+    "kafka"
+  ],
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "topic",
+        "label": "Topic",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values(kafka_topic_partitions, topic)",
+          "refId": "topic"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Broker and topics",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Brokers up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "down"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_brokers)",
+          "instant": true
+        }
+      ],
+      "description": "Brokers the exporter in Alloy can reach. The platform runs one (infra.kafka)."
+    },
+    {
+      "type": "stat",
+      "title": "Topics",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(kafka_topic_partitions{topic=~\"$topic\"})",
+          "instant": true
+        }
+      ],
+      "description": "Kafka's internal topics (__consumer_offsets) are not collected."
+    },
+    {
+      "type": "stat",
+      "title": "Events in the log",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_topic_partition_current_offset{topic=~\"$topic\"} - kafka_topic_partition_oldest_offset{topic=~\"$topic\"})",
+          "instant": true
+        }
+      ],
+      "description": "Records the selected topics hold now: log end offset minus oldest offset, summed over partitions."
+    },
+    {
+      "type": "stat",
+      "title": "Published in the time range",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_topic_partition_current_offset{topic=~\"$topic\"}) - sum(kafka_topic_partition_current_offset{topic=~\"$topic\"} offset $__range or kafka_topic_partition_current_offset{topic=~\"$topic\"} * 0)",
+          "instant": true
+        }
+      ],
+      "description": "Growth of the log end offsets over the dashboard's time range. A topic created inside the range counts from zero."
+    },
+    {
+      "type": "stat",
+      "title": "Consumer group members",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_consumergroup_members)",
+          "instant": true
+        }
+      ],
+      "description": "Connected consumers, all groups. Zero means nobody is reading."
+    },
+    {
+      "type": "stat",
+      "title": "Consumer lag",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "noValue": "no commits"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_consumergroup_lag{topic=~\"$topic\"})",
+          "instant": true
+        }
+      ],
+      "description": "Events published but not yet committed by a consumer group, all groups. \"no commits\": no group has committed an offset yet, so Kafka has no lag to report. That is also what a consumer stuck on its first record looks like: check the processing row and the logs."
+    },
+    {
+      "type": "row",
+      "title": "Events published",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Events published by topic",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (topic) (kafka_topic_partition_current_offset{topic=~\"$topic\"} - (kafka_topic_partition_current_offset{topic=~\"$topic\"} offset $__interval))",
+          "legendFormat": "{{topic}}"
+        }
+      ],
+      "description": "Records appended per interval (bar width follows the time range, 1 minute at the least): growth of each topic's log end offset.",
+      "interval": "1m"
+    },
+    {
+      "type": "timeseries",
+      "title": "Log end offset by partition",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (topic, partition) (kafka_topic_partition_current_offset{topic=~\"$topic\"})",
+          "legendFormat": "{{topic}} [{{partition}}]"
+        }
+      ],
+      "description": "The next offset of each partition: a step is one published event. Shows how the record keys spread over the partitions."
+    },
+    {
+      "type": "row",
+      "title": "Consumer groups",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Lag by group and topic",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 15
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (consumergroup, topic) (kafka_consumergroup_lag{topic=~\"$topic\"})",
+          "legendFormat": "{{consumergroup}} / {{topic}}"
+        }
+      ],
+      "description": "Events waiting for each group. Empty until the group commits its first offset. A line that only climbs is a consumer that stopped or keeps failing."
+    },
+    {
+      "type": "timeseries",
+      "title": "Events committed by group",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 15
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (consumergroup, topic) (kafka_consumergroup_current_offset{topic=~\"$topic\"} - (kafka_consumergroup_current_offset{topic=~\"$topic\"} offset $__interval))",
+          "legendFormat": "{{consumergroup}} / {{topic}}"
+        }
+      ],
+      "description": "Growth of each group's committed offset per interval: the events it finished processing.",
+      "interval": "1m"
+    },
+    {
+      "type": "timeseries",
+      "title": "Members by group",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 15
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (consumergroup) (kafka_consumergroup_members)",
+          "legendFormat": "{{consumergroup}}"
+        }
+      ],
+      "description": "Connected consumers per group. console-consumer-* groups are someone reading with the CLI."
+    },
+    {
+      "type": "row",
+      "title": "Producing and processing, from the apps' traces",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Publish and process spans per minute",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cpm",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service, span_name, status_code) (rate(traces_spanmetrics_calls_total{span_kind=~\"SPAN_KIND_(PRODUCER|CONSUMER)\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{service}}: {{span_name}} ({{status_code}})"
+        }
+      ],
+      "description": "Producer and consumer spans of the apps that trace their Kafka clients (Tempo's span metrics). Process spans that keep coming while nothing new is published are retries of the same record."
+    },
+    {
+      "type": "timeseries",
+      "title": "Span duration p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service, span_name) (rate(traces_spanmetrics_latency_bucket{span_kind=~\"SPAN_KIND_(PRODUCER|CONSUMER)\"}[$__rate_interval])))",
+          "legendFormat": "{{service}}: {{span_name}}"
+        }
+      ],
+      "description": "How long publishing or processing one event takes, by service."
+    },
+    {
+      "type": "table",
+      "title": "Recent Kafka traces",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "description": "Traces with a Kafka span (messaging.system = kafka). Click a trace ID to open it. Tempo keeps 72 hours.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ span.messaging.system = \"kafka\" }",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Logs",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 41
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "title": "Application log lines about Kafka",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 16,
+        "x": 0,
+        "y": 42
+      },
+      "description": "Lines from any app container that mention Kafka or a topic (events.lifecycle, ticketSold). Open a line for the full text and its labels (container, team).",
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": false,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "showLabels": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{container=~\".+\", container!~\"observability\\\\..+|infra\\\\.kafka|platform\\\\.traefik\"} |~ \"(?i)kafka|events\\\\.lifecycle|ticketSold\""
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Broker warnings and errors",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 42
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": false,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "showLabels": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{container=\"infra.kafka\"} |~ \"WARN|ERROR\""
+        }
+      ]
+    }
+  ]
+}

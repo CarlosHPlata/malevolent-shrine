@@ -108,6 +108,25 @@ prometheus.scrape "host" {
   forward_to = [prometheus.remote_write.default.receiver]
 }
 
+// The shared Kafka broker (appDefinitions/infra/kafka.yml): topic offsets and
+// consumer-group lag, read through the Kafka API. The broker has no metrics
+// endpoint of its own. The series are kafka_* with job="integrations/kafka".
+// Feeds the infra/kafka.json dashboard.
+prometheus.exporter.kafka "infra" {
+  kafka_uris = ["infra.kafka:9092"]
+  // Kafka 4 dropped the old protocol versions that the default ("2.0.0") speaks.
+  kafka_version = "3.6.0"
+  instance      = "infra.kafka"
+  // Skip Kafka's internal topics (__consumer_offsets has 50 partitions).
+  topics_exclude_regex = "^__.*"
+}
+
+prometheus.scrape "kafka" {
+  targets         = prometheus.exporter.kafka.infra.targets
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.default.receiver]
+}
+
 // No per-container metrics (cAdvisor) yet: its Docker support can't read the
 // containerd image store this host uses (storage driver "overlayfs"), so it
 // can't map cgroups to containers.
