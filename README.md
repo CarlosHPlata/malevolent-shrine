@@ -203,6 +203,7 @@ Dashboards are code: each JSON file under [`observability/grafana/provisioning/d
 | Dashboard | File |
 |-----------|------|
 | Booking (sap-atitos) | [`sap-atitos/booking.json`](observability/grafana/provisioning/dashboards/sap-atitos/booking.json) |
+| Event Management (aura) | [`aura/event-management.json`](observability/grafana/provisioning/dashboards/aura/event-management.json): HTTP RED, publish job & outbox/Kafka propagation, Venue Service & Postgres dependencies, rejections, process resources, logs |
 | Kafka events (infra) | [`infra/kafka.json`](observability/grafana/provisioning/dashboards/infra/kafka.json): events published per topic, consumer groups and lag, publish/process spans, logs |
 
 ### Alerts
