@@ -17,6 +17,8 @@ http:
                 - web
                 - websecure
             middlewares:
+                # Hand-added; defined in dev-cors.yml.
+                - dev-cors
                 - error200-dsaster-search-strip-0
             tls: {}
     services:

@@ -21,6 +21,8 @@ http:
                 - web
                 - websecure
             middlewares:
+                # Hand-added; defined in dev-cors.yml.
+                - dev-cors
                 - ninjava-auth-service-strip-0
             tls: {}
         ninjava-auth-service-alias-1:

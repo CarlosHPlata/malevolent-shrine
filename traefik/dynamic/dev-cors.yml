@@ -1,0 +1,33 @@
+# CORS for services that send no CORS headers of their own, so browser
+# front-ends running on a developer's machine can call them through the
+# tailnet. Hand-written, like tls.yml: Shrine has no manifest field for
+# response headers.
+#
+# Attached by hand to the apps.tail9a6ddb.ts.net alias router of:
+#   ninjava-auth-service.yml, ninjava-payment-service.yml,
+#   error200-dsaster-search.yml
+# If one of those files is regenerated, add the `dev-cors` reference back.
+# Do NOT attach it to a service that already answers CORS itself (aura
+# event-management, venue-service, booking): duplicate
+# Access-Control-Allow-Origin headers make browsers reject the response.
+http:
+    middlewares:
+        dev-cors:
+            headers:
+                # Any port on a developer's own machine (Vite, etc.). The
+                # Backstage on apps.tail9a6ddb.ts.net is same-origin and needs
+                # no entry.
+                accessControlAllowOriginListRegex:
+                    - ^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$
+                accessControlAllowMethods:
+                    - GET
+                    - POST
+                    - PUT
+                    - PATCH
+                    - DELETE
+                    - OPTIONS
+                accessControlAllowHeaders:
+                    - Content-Type
+                    - Authorization
+                accessControlMaxAge: 600
+                addVaryHeader: true
