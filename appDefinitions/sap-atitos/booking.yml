@@ -61,6 +61,12 @@ spec:
     # GET /api/v1/events, and Booking does not start without it.
     - name: EventService__BaseUrl
       value: http://platform.traefik/aura/
+    # venue-service's platform.traefik alias /venues (prefix kept): Booking appends
+    # venues/{id}/map?version=N and builds each event's seats from the map version it pins,
+    # once per version, never on the purchase path. The map read is public (venues#46), so
+    # Booking needs no Auth token. Needs sales-module#97.
+    - name: VenueService__BaseUrl
+      value: http://platform.traefik/
     # Traces to the platform's Alloy collector (observability/docker-compose.yml).
     - name: OTEL_EXPORTER_OTLP_ENDPOINT
       value: http://observability.alloy:4318
