@@ -205,6 +205,7 @@ Dashboards are code: each JSON file under [`observability/grafana/provisioning/d
 | Booking (sap-atitos) | [`sap-atitos/booking.json`](observability/grafana/provisioning/dashboards/sap-atitos/booking.json) |
 | Event Management (aura) | [`aura/event-management.json`](observability/grafana/provisioning/dashboards/aura/event-management.json): HTTP RED, publish job & outbox/Kafka propagation, Venue Service & Postgres dependencies, rejections, process resources, logs |
 | Kafka events (infra) | [`infra/kafka.json`](observability/grafana/provisioning/dashboards/infra/kafka.json): events published per topic, consumer groups and lag, publish/process spans, logs |
+| Payment Service (ninjava) | [`ninjava/payment-service.json`](observability/grafana/provisioning/dashboards/ninjava/payment-service.json): HTTP RED with exemplars, Traefik vs app latency, DB pool, event loop, heap/GC, 429s; payments by result, transitions, declines, volume, Stripe latency/retries/circuit breaker, webhooks, idempotency, PENDING payments; logs |
 
 ### Alerts
 
@@ -213,6 +214,7 @@ Grafana alert rules are code too: each file under [`observability/grafana/provis
 | Rules | File |
 |-------|------|
 | auth-service (ninjava) | [`auth-service-alerts.yml`](observability/grafana/provisioning/alerting/auth-service-alerts.yml), generated in the TicketDSaster-Auth repo, don't edit by hand |
+| payment-service (ninjava) | [`payment-service-alerts.yml`](observability/grafana/provisioning/alerting/payment-service-alerts.yml): latency, 5xx, DB pool, 429s, Stripe circuit, webhook signatures, stuck PENDING, decline spikes. Maintained here; the response to each alert is in TicketDSaster-Payment's `docs/operations/runbook.md` |
 
 There is no contact point yet: rules show and fire under **Alerting → Alert rules** but notify nobody.
 

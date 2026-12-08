@@ -16,10 +16,14 @@ spec:
   # pending migrations run here, right before the server starts. knex is a
   # production dependency and db/migrations ships in the image; knex's own lock
   # keeps two starts from migrating at once. Seeds never run.
+  # --require loads the OpenTelemetry SDK (TicketDSaster-Payment #29) before
+  # express, pg and undici, as the image's own CMD does; this command replaces
+  # that CMD, so it has to repeat it. Without OTEL_EXPORTER_OTLP_ENDPOINT the
+  # SDK doesn't start and the service runs the same.
   command:
     - sh
     - -c
-    - ./node_modules/.bin/knex migrate:latest && exec node src/index.js
+    - ./node_modules/.bin/knex migrate:latest && exec node --require ./src/infrastructure/observability/Telemetry.js src/index.js
   routing:
     domain: payment.ninjava.internal
     aliases:
@@ -68,6 +72,29 @@ spec:
       valueFrom: application.booking.port
     - name: BOOKING_NOTIFY_URL
       template: "http://{{.BOOKING_HOST}}:{{.BOOKING_PORT}}"
+    # Observability (TicketDSaster-Payment #28-#31). Needs an image that
+    # includes them: the image is Pinned, so bump it. Older images ignore these.
+    # Single-line JSON logs on stdout; Alloy ships them to Loki with `level`
+    # as a label and `trace_id` as structured metadata.
+    - name: LOG_LEVEL
+      value: info
+    # Spans and metrics (pushed every 15 s) to Tempo and Prometheus through the
+    # platform's Alloy collector. http:// only.
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://observability.alloy:4318
+    # The service uses the OTLP/HTTP protobuf exporters, which 4318 accepts.
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_SERVICE_NAME
+      value: payment-service
+    # Alloy turns namespace/name into the Prometheus job:
+    # job="ninjava/payment-service", which the dashboard and alert rules match.
+    - name: OTEL_RESOURCE_ATTRIBUTES
+      value: service.namespace=ninjava,deployment.environment=production
+    # Follow the sampling decision of the incoming traceparent (Traefik samples
+    # every request), so Traefik's span and ours are one trace.
+    - name: OTEL_TRACES_SAMPLER
+      value: parentbased_always_on
   dependencies:
     - kind: Application
       name: booking
