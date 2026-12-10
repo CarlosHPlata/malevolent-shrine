@@ -8,6 +8,9 @@ spec:
   # Pushed by the repo's release workflow (docker-image job) on every vX.Y.Z tag.
   # No tag: under Pinned, Shrine resolves the newest version once and records it;
   # move it with `shrine bump application payment-service -v <version>`.
+  # v0.3.0 (purchase flow) adds migrations that the command below applies on
+  # start. Back up payment-db before bumping to it: allow_anonymous_payments
+  # alters an existing column (user_id becomes optional).
   image: reg:falcon/ninjava-payment-service
   imagePullPolicy: Pinned
   port: 3000
@@ -29,6 +32,11 @@ spec:
     aliases:
       # The tailnet name of this node. The prefix is stripped, so the service
       # still sees /payments, /webhooks/payments, /health.
+      # Since v0.3.0, POST /init, PATCH /capture and POST /payments/{id}/capture
+      # take no credential: they trust the network and only Booking should call
+      # them. This alias exposes every route to any machine on the tailnet.
+      # Accepted while the tailnet is team-only; Booking itself comes in
+      # through platform.traefik below.
       - host: apps.tail9a6ddb.ts.net
         pathPrefix: /ninjava-payments
         stripPrefix: true
@@ -64,6 +72,29 @@ spec:
     # Stripe leaves pending stay PENDING until a public webhook route exists.
     - name: STRIPE_WEBHOOK_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/STRIPE_WEBHOOK_SECRET
+    # CORS_ALLOWED_ORIGINS stays unset on purpose: the dev-cors middleware on
+    # the tailnet alias already answers CORS (see traefik/dynamic/dev-cors.yml),
+    # and both answering at once makes browsers reject the response.
+    # PATCH /authorize (ADR-006): attempts per token and the window they are
+    # counted in. At the limit the token becomes VOID. Keep the window in step
+    # with Booking's Purchase__SessionDuration (00:10:00).
+    - name: AUTHORIZE_MAX_ATTEMPTS
+      value: "3"
+    - name: AUTHORIZE_WINDOW_MS
+      value: "600000"
+    # Expiry sweep (C6): every interval it voids the payments whose session
+    # (expiresAt from POST /init) ended more than the grace ago, releasing
+    # AUTHORIZED holds in Stripe. 0 turns it off. It runs in every replica.
+    - name: EXPIRY_SWEEP_INTERVAL_MS
+      value: "60000"
+    - name: EXPIRY_SWEEP_GRACE_MS
+      value: "120000"
+    - name: EXPIRY_SWEEP_BATCH_SIZE
+      value: "100"
+    # The front-end's /authorize calls and Booking's calls both arrive from
+    # Traefik's IP, so they share one rate-limit counter (RATE_LIMIT_MAX,
+    # default 1000 per 15 min). Raise it here if real traffic is expected;
+    # the PaymentRateLimited alert fires on the first 429.
     # Observability (TicketDSaster-Payment #28-#31). Needs an image that
     # includes them: the image is Pinned, so bump it. Older images ignore these.
     # Single-line JSON logs on stdout; Alloy ships them to Loki with `level`
