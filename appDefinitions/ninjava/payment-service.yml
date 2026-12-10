@@ -64,14 +64,6 @@ spec:
     # Stripe leaves pending stay PENDING until a public webhook route exists.
     - name: STRIPE_WEBHOOK_SECRET
       valueFrom: vault:ticketdsaster-ry-tc/prod/STRIPE_WEBHOOK_SECRET
-    # Booking's container on the platform network (sap-atitos.booking:8080). The
-    # service appends /internal/payments/result and only notifies FAILED payments.
-    - name: BOOKING_HOST
-      valueFrom: application.booking.host
-    - name: BOOKING_PORT
-      valueFrom: application.booking.port
-    - name: BOOKING_NOTIFY_URL
-      template: "http://{{.BOOKING_HOST}}:{{.BOOKING_PORT}}"
     # Observability (TicketDSaster-Payment #28-#31). Needs an image that
     # includes them: the image is Pinned, so bump it. Older images ignore these.
     # Single-line JSON logs on stdout; Alloy ships them to Loki with `level`
@@ -95,9 +87,5 @@ spec:
     # every request), so Traefik's span and ours are one trace.
     - name: OTEL_TRACES_SAMPLER
       value: parentbased_always_on
-  dependencies:
-    - kind: Application
-      name: booking
-      owner: sap-atitos
   networking:
     exposeToPlatform: true
