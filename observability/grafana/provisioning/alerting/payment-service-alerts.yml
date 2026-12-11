@@ -1,0 +1,380 @@
+# Grafana alert rules for payment-service (TicketDSaster-Payment #30 and #31).
+# Maintained by hand in this repo. The conditions and what to do when they
+# fire are in TicketDSaster-Payment's docs/operations/runbook.md (§9 and §10).
+# The Booking-notification alert of #31 is gone: the notifier was removed in #43.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: payment-service
+    folder: ninjava
+    interval: 1m
+    rules:
+      - uid: ninjava-payment-latency-create
+        title: "payment-service: POST /payments p95 over 3 s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~\".*payment-service\",http_request_method=\"POST\",http_route=\"/payments\"}[5m])))"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 3
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "p95 latency of POST /payments has been over 3 s for 5 minutes."
+          description: "Usually Stripe (see Stripe latency and retries) or a saturated DB pool. Runbook: docs/operations/runbook.md §10 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-latency-authorize
+        title: "payment-service: PATCH /authorize p95 over 3 s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~\".*payment-service\",http_request_method=\"PATCH\",http_route=\"/authorize\"}[5m])))"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 3
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "p95 latency of PATCH /authorize has been over 3 s for 5 minutes."
+          description: "The Front waits on this call while the card is authorized with Stripe. Runbook: docs/operations/runbook.md §10 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-5xx-ratio
+        title: "payment-service: 5xx ratio over 2%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "sum(rate(http_server_request_duration_seconds_count{job=~\".*payment-service\",http_response_status_code=~\"5..\"}[5m])) / sum(rate(http_server_request_duration_seconds_count{job=~\".*payment-service\"}[5m]))"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.02
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: critical
+        annotations:
+          summary: "Over 2% of payment-service requests answer 5xx."
+          description: "Check \"unhandled internal server error\" lines in Loki (each has a trace_id) and the circuit breaker state. Runbook: docs/operations/runbook.md §10 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-db-pool-saturated
+        title: "payment-service: DB pool saturated"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(db_pool_pending_acquires{job=~\".*payment-service\"})"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "Requests have been waiting for a Postgres connection for 2 minutes."
+          description: "All DB_POOL_MAX (10) connections are busy. Look for slow queries in Tempo (pg spans) and at payment-db. Runbook: docs/operations/runbook.md §10 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-rate-limited
+        title: "payment-service: requests rate-limited (429)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "sum(increase(payment_rate_limit_exceeded_total{job=~\".*payment-service\"}[5m]))"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "payment-service answered 429 in the last 5 minutes."
+          description: "Booking shares a single IP, so any 429 is legitimate traffic lost. Raise RATE_LIMIT_MAX or find the burst. Runbook: docs/operations/runbook.md §10 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-circuit-open
+        title: "payment-service: Stripe circuit open"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(payment_provider_circuit_state{job=~\".*payment-service\"})"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 1
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: critical
+        annotations:
+          summary: "The Stripe circuit breaker of payment-service has been open for over 1 minute."
+          description: "Payments are rejected without reaching Stripe. Check status.stripe.com, outbound connectivity and the Stripe latency panel. Runbook: docs/operations/runbook.md §3 and §9 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-webhook-signature
+        title: "payment-service: webhook signature failures"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "sum(increase(payment_webhook_signature_failures_total{job=~\".*payment-service\"}[5m]))"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "POST /webhooks/payments rejected requests with an invalid Stripe-Signature."
+          description: "Either STRIPE_WEBHOOK_SECRET doesn't match the Stripe endpoint, or someone is forging webhooks. Runbook: docs/operations/runbook.md §5 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-stuck-pending
+        title: "payment-service: payments stuck in PENDING"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(payment_pending_count{job=~\".*payment-service\"})"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 5
+        noDataState: OK
+        execErrState: Error
+        for: 30m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "More than 5 payments have been PENDING for 30 minutes."
+          description: "The Stripe webhook route is not public yet, so 3DS/async payments never leave PENDING. Adjust the threshold to real traffic. Runbook: docs/operations/runbook.md §1 (TicketDSaster-Payment)."
+        isPaused: false
+      - uid: ninjava-payment-decline-spike
+        title: "payment-service: decline ratio spike"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 86400
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "(sum(rate(payment_declines_total{job=~\".*payment-service\"}[15m])) / sum(rate(payment_created_total{job=~\".*payment-service\"}[15m]))) > 2 * (sum(rate(payment_declines_total{job=~\".*payment-service\"}[1d])) / sum(rate(payment_created_total{job=~\".*payment-service\"}[1d])))"
+              instant: true
+              range: false
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        noDataState: OK
+        execErrState: Error
+        for: 15m
+        labels:
+          team: ninjava
+          service: payment-service
+          severity: warning
+        annotations:
+          summary: "The decline ratio of payment-service is over twice its daily baseline."
+          description: "See the Decline reasons panel: a single reason points at Stripe or a card-testing attempt. Runbook: docs/operations/runbook.md §9 (TicketDSaster-Payment)."
+        isPaused: false

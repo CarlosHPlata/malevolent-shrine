@@ -29,5 +29,13 @@ http:
                 accessControlAllowHeaders:
                     - Content-Type
                     - Authorization
+                    # PATCH /authorize of payment-service requires it.
+                    - Idempotency-Key
+                # So the front-end can read the idempotent replay flag and
+                # the trace id of a response.
+                accessControlExposeHeaders:
+                    - Idempotent-Replayed
+                    - X-Trace-Id
+                    - traceresponse
                 accessControlMaxAge: 600
                 addVaryHeader: true

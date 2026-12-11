@@ -215,5 +215,31 @@ loki.process "containers" {
     }
   }
 
+  // ninjava's payment-service JSON logs (pino, TicketDSaster-Payment #28):
+  // `level` becomes a label (low cardinality, for `| level="error"`) and the
+  // trace id structured metadata. Never trace_id or paymentId as labels.
+  stage.match {
+    selector = "{container=\"ninjava.payment-service\"}"
+
+    stage.json {
+      expressions = {
+        level    = "level",
+        trace_id = "trace_id",
+      }
+    }
+
+    stage.labels {
+      values = {
+        level = "",
+      }
+    }
+
+    stage.structured_metadata {
+      values = {
+        trace_id = "",
+      }
+    }
+  }
+
   forward_to = [loki.write.default.receiver]
 }
