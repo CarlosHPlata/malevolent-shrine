@@ -76,6 +76,8 @@ spec:
       value: booking
     - name: OTEL_RESOURCE_ATTRIBUTES
       value: service.namespace=sap-atitos,deployment.environment=production
+    - name: OTEL_METRIC_EXPORT_INTERVAL   # .NET defaults to 60s: too sparse for rate() over $__rate_interval
+      value: "15000"
   networking:
     exposeToPlatform: true
   dependencies:
